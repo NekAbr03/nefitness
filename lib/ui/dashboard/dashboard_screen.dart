@@ -136,14 +136,14 @@ class DashboardScreen extends ConsumerWidget {
                 child: dashboard.when(
                   loading: () => ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 140),
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
                     children: const [
                       Center(child: CircularProgressIndicator()),
                     ],
                   ),
                   error: (error, stackTrace) => ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 140),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     children: [
                       Card(
                         child: Padding(
@@ -189,7 +189,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 124),
+        padding: const EdgeInsets.only(bottom: 12),
         child: FloatingActionButton.extended(
           heroTag: 'add-food',
           onPressed: () => showFoodCaptureSheet(context, day: day),
@@ -343,7 +343,7 @@ class _DashboardBody extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
         CalorieSummaryCard(
           data: data,

@@ -207,3 +207,103 @@ Future<void> upgradeToV2(DatabaseExecutor db) async {
   }
   await batch.commit(noResult: true);
 }
+
+/// DDL версии 3: библиотека упражнений и редактируемая программа по дням.
+const List<String> kSchemaV3 = <String>[
+  '''
+  CREATE TABLE ${Tables.exercises} (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    sets INTEGER NOT NULL DEFAULT 3,
+    target_reps INTEGER,
+    target_seconds INTEGER,
+    rest_seconds INTEGER NOT NULL DEFAULT 90,
+    muscle_group TEXT,
+    equipment TEXT,
+    is_custom INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE ${Tables.workoutPlanItems} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_day INTEGER NOT NULL,
+    exercise_key TEXT NOT NULL
+      REFERENCES ${Tables.exercises} (key) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    sets INTEGER NOT NULL,
+    target_reps INTEGER,
+    target_seconds INTEGER,
+    rest_seconds INTEGER NOT NULL,
+    note TEXT,
+    CHECK (program_day IN (1, 2)),
+    UNIQUE (program_day, position)
+  )
+  ''',
+  '''
+  CREATE INDEX idx_workout_plan_day
+    ON ${Tables.workoutPlanItems} (program_day, position)
+  ''',
+];
+
+/// Базовая программа: упражнения из ТЗ и инструкции по технике.
+Future<void> seedWorkoutDefaults(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in _workoutSeed) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+}
+
+/// Миграция `2 → 3`.
+Future<void> upgradeToV3(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in kSchemaV3) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+  await seedWorkoutDefaults(db);
+}
+
+const List<String> _workoutSeed = <String>[
+  '''
+  INSERT OR IGNORE INTO ${Tables.exercises}
+    (key, name, description, kind, sets, target_reps, target_seconds,
+     rest_seconds, muscle_group, equipment, is_custom, updated_at)
+  VALUES
+    ('wall_handstand', 'Стойка на руках у стены',
+     'Ладони на полу в 15–20 см от стены, пятки упираются в стену. Тело вытянуто, рёбра вниз, дышите ровно. Держите 30–45 секунд и аккуратно сходите. Перед подходом разомните запястья 2–3 минуты.',
+     'hold', 3, NULL, 40, 90, 'Плечи', 'Стена', 0,
+     CAST(strftime('%s','now') AS INTEGER) * 1000),
+    ('pullups', 'Подтягивания',
+     'Хват чуть шире плеч, лопатки сведены. Тянитесь до подбородка выше перекладины без раскачки, опускайтесь медленно 2–3 секунды. Если 8 повторов не выходит — делайте негативы или используйте резинку.',
+     'reps', 3, 8, NULL, 120, 'Спина', 'Турник', 0,
+     CAST(strftime('%s','now') AS INTEGER) * 1000),
+    ('pushups', 'Отжимания',
+     'Ладони под плечами, корпус одной линией, локти под 45 градусов. Опускайтесь до касания грудью подставки. Колени на полу — облегчённый вариант, если техника плывёт.',
+     'reps', 3, 12, NULL, 90, 'Грудь', 'Пол', 0,
+     CAST(strftime('%s','now') AS INTEGER) * 1000),
+    ('glute_bridge', 'Ягодичный мостик',
+     'Лёжа на спине, стопы на ширине таза, пятки под коленями. Поднимайте таз до прямой линии и сжимайте ягодицы на 2 секунды. Без прогиба в пояснице, колено не выводим за носок — бережём колено.',
+     'reps', 3, 15, NULL, 75, 'Ягодицы', 'Пол', 0,
+     CAST(strftime('%s','now') AS INTEGER) * 1000),
+    ('plank', 'Планка',
+     'Локти под плечами, таз не провисает и не задирается, пресс и ягодицы напряжены. Дышите ровно. Остановитесь, если начинает тянуть поясницу.',
+     'hold', 3, NULL, 45, 60, 'Кор', 'Пол', 0,
+     CAST(strftime('%s','now') AS INTEGER) * 1000);
+
+  INSERT OR IGNORE INTO ${Tables.workoutPlanItems}
+    (program_day, exercise_key, position, sets, target_reps, target_seconds, rest_seconds)
+  VALUES
+    (1, 'wall_handstand', 0, 3, NULL, 40, 90),
+    (1, 'pushups', 1, 3, 12, NULL, 90),
+    (1, 'glute_bridge', 2, 3, 15, NULL, 75),
+    (1, 'plank', 3, 3, NULL, 45, 60),
+    (2, 'pullups', 0, 3, 8, NULL, 120),
+    (2, 'pushups', 1, 3, 12, NULL, 90),
+    (2, 'glute_bridge', 2, 3, 15, NULL, 75),
+    (2, 'plank', 3, 3, NULL, 45, 60);
+  ''',
+];

@@ -10,6 +10,7 @@ import '../models/nutrition_facts.dart';
 import '../models/chat_message.dart';
 import '../models/parsed_meal.dart';
 import '../models/parsed_schedule.dart';
+import '../models/parsed_workout_plan.dart';
 import '../models/scale_reading.dart';
 
 /// Ошибка обращения к AI-провайдеру с человекочитаемым текстом.
@@ -400,6 +401,138 @@ class AiFoodParser {
 
     return _parseScheduleAnswer(reply.content);
   }
+
+  /// Составляет домашнюю программу под ограничения пользователя.
+  Future<ParsedWorkoutPlan> generateWorkoutPlan({
+    required AppSettings settings,
+    required String apiKey,
+    required int programDay,
+    String? constraints,
+  }) async {
+    if (settings.textModelId.trim().isEmpty) {
+      throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': settings.textModelId.trim(),
+        'temperature': 0.4,
+        'max_tokens': 1400,
+        'response_format': {'type': 'json_object'},
+        'messages': [
+          {
+            'role': 'system',
+            'content': _workoutPrompt(programDay, constraints?.trim()),
+          },
+          {'role': 'user', 'content': 'Составь программу на день $programDay.'},
+        ],
+      },
+    );
+
+    return _parseWorkoutAnswer(reply.content);
+  }
+
+  ParsedWorkoutPlan _parseWorkoutAnswer(String raw) {
+    final jsonText = _extractJson(raw);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonText);
+    } catch (_) {
+      throw AiParserException('Тренер вернул не JSON с планом.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Неожиданная структура плана тренировки.');
+    }
+
+    final rawItems = decoded['items'];
+    final items = <ParsedExercise>[];
+    if (rawItems is List) {
+      for (final raw in rawItems) {
+        if (raw is! Map) continue;
+        final name = (raw['name'] as String?)?.trim();
+        if (name == null || name.isEmpty) continue;
+
+        final kind = (raw['kind'] as String?)?.toLowerCase() == 'hold'
+            ? ExerciseKind.hold
+            : ExerciseKind.reps;
+        final sets = (_toDouble(raw['sets']) ?? 3).round().clamp(1, 10);
+        final reps = (_toDouble(raw['reps']) ?? 10).round().clamp(1, 100);
+        final seconds = (_toDouble(raw['seconds']) ?? 30).round().clamp(5, 300);
+        final rest = (_toDouble(raw['rest_seconds']) ?? 90).round().clamp(
+          15,
+          300,
+        );
+
+        items.add(
+          ParsedExercise(
+            name: name,
+            instructions:
+                (raw['instructions'] as String?)?.trim() ??
+                'Выполняйте в спокойном темпе, следите за техникой.',
+            kind: kind,
+            sets: sets,
+            reps: kind == ExerciseKind.reps ? reps : null,
+            seconds: kind == ExerciseKind.hold ? seconds : null,
+            restSeconds: rest,
+          ),
+        );
+        if (items.length >= 8) break;
+      }
+    }
+
+    if (items.isEmpty) {
+      throw AiParserException(
+        'Тренер не предложил упражнений. Уточните запрос.',
+      );
+    }
+
+    return ParsedWorkoutPlan(
+      items: items,
+      note: decoded['note'] is String
+          ? (decoded['note'] as String).trim()
+          : null,
+    );
+  }
+
+  String _workoutPrompt(int programDay, String? constraints) =>
+      '''
+Ты — тренер по домашним силовым тренировкам. Составь программу на день
+$programDay из 4–6 упражнений.
+
+Ограничения пользователя: ${constraints == null || constraints.isEmpty ? 'дома, без специального оборудования кроме турника и стены; беречь колено — без прыжков и глубоких приседаний' : constraints}.
+
+Верни РОВНО один JSON-объект без markdown:
+{
+  "items": [
+    {
+      "name": "Стойка на руках у стены",
+      "kind": "hold",
+      "sets": 3,
+      "seconds": 40,
+      "rest_seconds": 90,
+      "instructions": "2–3 предложения техники и дыхания"
+    },
+    {
+      "name": "Отжимания",
+      "kind": "reps",
+      "sets": 3,
+      "reps": 12,
+      "rest_seconds": 90,
+      "instructions": "2–3 предложения техники"
+    }
+  ],
+  "note": "одно короткое замечание по прогрессии"
+}
+
+Правила:
+1. kind: "reps" для повторов, "hold" для удержаний (планка, стойка).
+2. Для reps заполняй reps, для hold — seconds; лишнее поле не добавляй.
+3. sets 2–5, rest_seconds 30–180.
+4. Инструкции — на русском, кратко и по делу, с бережным отношением к колену.
+5. Без оборудования, кроме пола, стены и турника.
+''';
 
   ParsedSchedule _parseScheduleAnswer(String raw) {
     final jsonText = _extractJson(raw);

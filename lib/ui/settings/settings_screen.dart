@@ -413,7 +413,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     final preset = widget.settings.providerPreset;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         _Section(
           title: 'Провайдер AI',

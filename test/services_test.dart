@@ -635,4 +635,52 @@ void main() {
       );
     });
   });
+
+  group('План тренировки от тренера', () {
+    final settings = AppSettings.defaults().copyWith(
+      baseUrl: 'https://example.test/v1',
+      textModelId: 'coach-model',
+    );
+
+    test('разбирает упражнения с reps и hold', () async {
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final system = ((body['messages'] as List).first as Map)['content'];
+        expect(system, contains('беречь колено'));
+
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content':
+                      '{"items":['
+                      '{"name":"Стойка у стены","kind":"hold","sets":3,'
+                      '"seconds":40,"rest_seconds":90,"instructions":"Дышите ровно."},'
+                      '{"name":"Отжимания","kind":"reps","sets":4,"reps":12,'
+                      '"rest_seconds":75,"instructions":"Локти под 45 градусов."}'
+                      '],"note":"Прогрессия по секундам."}',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final plan = await AiFoodParser(client: client).generateWorkoutPlan(
+        settings: settings,
+        apiKey: 'secret',
+        programDay: 1,
+      );
+
+      expect(plan.items.length, 2);
+      expect(plan.items.first.kind, ExerciseKind.hold);
+      expect(plan.items.first.seconds, 40);
+      expect(plan.items.last.kind, ExerciseKind.reps);
+      expect(plan.items.last.reps, 12);
+      expect(plan.note, contains('Прогрессия'));
+    });
+  });
 }

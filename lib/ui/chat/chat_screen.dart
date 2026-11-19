@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/chat_message.dart';
@@ -114,9 +115,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // нижний блок поднимаем на её высоту. При открытой клавиатуре навигация
     // уже перекрыта — отступаем только на клавиатуру.
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomInset = keyboardInset > 0
-        ? keyboardInset + 8
-        : 96 + MediaQuery.paddingOf(context).bottom + 8;
+    final bottomInset = keyboardInset > 0 ? keyboardInset + 8 : 12.0;
 
     return Scaffold(
       appBar: AppBar(
@@ -166,7 +165,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (!providerReady)
             _SetupBanner(
               onOpenSettings: () =>
-                  ref.read(selectedTabProvider.notifier).select(2),
+                  ref.read(selectedTabProvider.notifier).select(3),
             ),
           Padding(
             padding: EdgeInsets.only(bottom: bottomInset),
@@ -274,13 +273,20 @@ class _Bubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText(
-              message.content,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: isUser ? scheme.onPrimaryContainer : scheme.onSurface,
-                height: 1.35,
+            if (isUser)
+              SelectableText(
+                message.content,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                  height: 1.35,
+                ),
+              )
+            else
+              MarkdownBody(
+                data: message.content,
+                selectable: true,
+                styleSheet: _markdownStyle(theme, scheme.onSurface),
               ),
-            ),
             const SizedBox(height: 4),
             Text(
               formatClock(message.createdAt),
@@ -458,4 +464,50 @@ class _ErrorBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+MarkdownStyleSheet _markdownStyle(ThemeData theme, Color textColor) {
+  final base = theme.textTheme.bodyMedium?.copyWith(
+    color: textColor,
+    height: 1.35,
+  );
+  return MarkdownStyleSheet.fromTheme(theme).copyWith(
+    p: base,
+    pPadding: const EdgeInsets.only(bottom: 6),
+    h1: theme.textTheme.titleLarge?.copyWith(
+      color: textColor,
+      fontWeight: FontWeight.w700,
+    ),
+    h2: theme.textTheme.titleMedium?.copyWith(
+      color: textColor,
+      fontWeight: FontWeight.w700,
+    ),
+    h3: theme.textTheme.titleSmall?.copyWith(
+      color: textColor,
+      fontWeight: FontWeight.w700,
+    ),
+    strong: base?.copyWith(fontWeight: FontWeight.w700),
+    em: base?.copyWith(fontStyle: FontStyle.italic),
+    listBullet: base,
+    listBulletPadding: const EdgeInsets.only(right: 8),
+    code: base?.copyWith(
+      fontFamily: 'monospace',
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      fontSize: 12.5,
+    ),
+    codeblockDecoration: BoxDecoration(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    blockquote: base?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    blockquoteDecoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(color: theme.colorScheme.primary, width: 3),
+      ),
+    ),
+    blockquotePadding: const EdgeInsets.only(left: 10, top: 4, bottom: 4),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+    ),
+  );
 }

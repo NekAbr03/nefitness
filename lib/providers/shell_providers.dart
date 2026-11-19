@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Активная вкладка нижней навигации: 0 — «Сегодня», 1 — «Тренер», 2 — настройки.
+/// 0 — «Сегодня», 1 — «Тренировки», 2 — «Тренер», 3 — настройки.
 final selectedTabProvider = NotifierProvider<SelectedTabController, int>(
   SelectedTabController.new,
 );

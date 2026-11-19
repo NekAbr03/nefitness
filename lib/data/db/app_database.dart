@@ -12,6 +12,7 @@ import 'daos/profile_dao.dart';
 import 'daos/schedule_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workout_dao.dart';
+import 'daos/workout_plan_dao.dart';
 import 'database_stats.dart';
 import 'schema.dart';
 import 'tables.dart';
@@ -26,7 +27,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
   static const String fileName = 'recomp.db';
 
   /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
@@ -36,6 +37,7 @@ class AppDatabase {
       <int, Future<void> Function(DatabaseExecutor)>{
         1: createSchemaV1,
         2: upgradeToV2,
+        3: upgradeToV3,
       };
 
   late final ProfileDao profile = ProfileDao(_db);
@@ -44,6 +46,7 @@ class AppDatabase {
   late final FoodEntryDao entries = FoodEntryDao(_db);
   late final HealthDao health = HealthDao(_db);
   late final WorkoutDao workouts = WorkoutDao(_db);
+  late final WorkoutPlanDao workoutPlans = WorkoutPlanDao(_db);
   late final SettingsDao settings = SettingsDao(_db);
   late final ScheduleDao schedule = ScheduleDao(_db);
   late final ChatDao chat = ChatDao(_db);

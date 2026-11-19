@@ -12,4 +12,6 @@ class Tables {
   static const String appSettings = 'app_settings';
   static const String workSchedule = 'work_schedule';
   static const String chatMessages = 'chat_messages';
+  static const String exercises = 'exercise_catalog';
+  static const String workoutPlanItems = 'workout_plan_items';
 }

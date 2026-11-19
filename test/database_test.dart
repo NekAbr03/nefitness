@@ -9,6 +9,7 @@ import 'package:ne_fitness/data/models/health_day.dart';
 import 'package:ne_fitness/data/models/measurement.dart';
 import 'package:ne_fitness/data/models/nutrition_facts.dart';
 import 'package:ne_fitness/data/models/user_profile.dart';
+import 'package:ne_fitness/data/models/workout_plan_item.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -301,6 +302,34 @@ void main() {
       whereArgs: [session.id],
     );
     expect(await db.workouts.logsForSession(session.id!), isEmpty);
+  });
+
+  test('программа тренировок засеяна и редактируется', () async {
+    final day1 = await db.workoutPlans.entriesForDay(1);
+    expect(day1.length, 4);
+    expect(day1.first.exercise.name, contains('Стойка на руках'));
+    expect(day1.first.exercise.description, isNotEmpty);
+    expect(day1.first.exercise.kind, ExerciseKind.hold);
+
+    final day2 = await db.workoutPlans.entriesForDay(2);
+    expect(day2.first.exercise.name, contains('Подтягивания'));
+
+    await db.workoutPlans.replaceDay(1, [
+      WorkoutPlanItem(
+        programDay: 1,
+        exerciseKey: day2.first.exercise.key,
+        position: 0,
+        sets: 4,
+        targetReps: 6,
+        restSeconds: 150,
+        note: 'проверка',
+      ),
+    ]);
+
+    final updated = await db.workoutPlans.entriesForDay(1);
+    expect(updated.length, 1);
+    expect(updated.first.item.sets, 4);
+    expect(updated.first.item.note, 'проверка');
   });
 
   test('агрегированная статистика и транзакция доступны', () async {

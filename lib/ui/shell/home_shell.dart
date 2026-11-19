@@ -5,6 +5,7 @@ import '../../providers/shell_providers.dart';
 import '../chat/chat_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/settings_screen.dart';
+import '../workouts/workouts_screen.dart';
 
 /// Каркас с плавающей «таблеткой» снизу — без боковых меню.
 class HomeShell extends ConsumerWidget {
@@ -16,10 +17,15 @@ class HomeShell extends ConsumerWidget {
     final index = ref.watch(selectedTabProvider);
 
     return Scaffold(
-      extendBody: true,
+      extendBody: false,
       body: IndexedStack(
         index: index,
-        children: const [DashboardScreen(), ChatScreen(), SettingsScreen()],
+        children: const [
+          DashboardScreen(),
+          WorkoutsScreen(),
+          ChatScreen(),
+          SettingsScreen(),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,
@@ -52,6 +58,11 @@ class HomeShell extends ConsumerWidget {
                   icon: Icon(Icons.today_outlined),
                   selectedIcon: Icon(Icons.today),
                   label: 'Сегодня',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.fitness_center_outlined),
+                  selectedIcon: Icon(Icons.fitness_center),
+                  label: 'Тренировки',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.psychology_outlined),
