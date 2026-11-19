@@ -28,9 +28,11 @@ class HealthService {
     HealthDataType.STEPS,
     HealthDataType.ACTIVE_ENERGY_BURNED,
     HealthDataType.SLEEP_SESSION,
+    HealthDataType.WORKOUT,
   ];
 
   static const List<HealthDataAccess> _readAccess = [
+    HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
@@ -114,6 +116,7 @@ class HealthService {
         : 0;
     final activeKcal = await _activeKcal(start, end);
     final sleep = await _sleep(day);
+    final workouts = await _workouts(start, end);
 
     return HealthDay(
       day: day,
@@ -122,6 +125,8 @@ class HealthService {
       sleepMinutes: sleep.minutes,
       sleepStart: sleep.start,
       sleepEnd: sleep.end,
+      workoutCount: workouts.count,
+      workoutMinutes: workouts.minutes,
       syncedAt: now,
     );
   }
@@ -250,6 +255,32 @@ class HealthService {
     }
     return merged;
   }
+
+  /// Тренировки из Health Connect (GadgetBridge пишет их как exercise sessions).
+  ///
+  /// Считаем сессии, пересекающиеся с текущим днём, и суммируем их длительность.
+  Future<_WorkoutSummary> _workouts(DateTime start, DateTime end) async {
+    if (!end.isAfter(start)) return const _WorkoutSummary();
+
+    final points = await _health.getHealthDataFromTypes(
+      types: const [HealthDataType.WORKOUT],
+      startTime: start,
+      endTime: end,
+    );
+
+    var count = 0;
+    var minutes = 0;
+    for (final point in points) {
+      final from = point.dateFrom.isBefore(start) ? start : point.dateFrom;
+      final to = point.dateTo.isAfter(end) ? end : point.dateTo;
+      final duration = to.difference(from).inMinutes;
+      if (duration <= 0) continue;
+      count++;
+      minutes += duration;
+    }
+
+    return _WorkoutSummary(count: count, minutes: minutes);
+  }
 }
 
 class _Interval {
@@ -267,4 +298,11 @@ class _SleepSummary {
   final int? minutes;
   final DateTime? start;
   final DateTime? end;
+}
+
+class _WorkoutSummary {
+  const _WorkoutSummary({this.count = 0, this.minutes = 0});
+
+  final int count;
+  final int minutes;
 }

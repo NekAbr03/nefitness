@@ -23,6 +23,7 @@ class WorkoutsScreen extends ConsumerWidget {
     final programNames =
         ref.watch(workoutProgramsProvider).asData?.value ??
         const <int, String>{};
+    final todayState = ref.watch(todayWorkoutStateProvider).asData?.value;
     final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 
@@ -75,6 +76,8 @@ class WorkoutsScreen extends ConsumerWidget {
                     note: value.day?.note,
                     firstName: programNames[1] ?? 'Программа 1',
                     secondName: programNames[2] ?? 'Программа 2',
+                    healthWorkouts: todayState?.healthWorkouts ?? 0,
+                    healthMinutes: todayState?.healthMinutes ?? 0,
                     onStart: (day) => _startExtra(context, ref, day),
                     onSchedule: () => showWeekScheduleSheet(context),
                   );
@@ -97,6 +100,17 @@ class WorkoutsScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    if (todayState != null &&
+                        todayState.isToday &&
+                        value.programDay != null) ...[
+                      _TodayStatus(
+                        state: todayState,
+                        onToggle: (next) => ref
+                            .read(workoutActionsProvider)
+                            .setCompleted(value.programDay!, completed: next),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     if (value.entries.isEmpty)
                       _EmptyPlan(
                         onAi: () => showAiPlanSheet(
@@ -154,6 +168,7 @@ class WorkoutsScreen extends ConsumerWidget {
                 heroTag: 'start-workout',
                 onPressed: () => _startWorkout(
                   context,
+                  ref,
                   programDay,
                   entries,
                   programNames[programDay],
@@ -181,7 +196,7 @@ class WorkoutsScreen extends ConsumerWidget {
       return;
     }
     final name = ref.read(workoutProgramsProvider).asData?.value[programDay];
-    await _startWorkout(context, programDay, entries, name);
+    await _startWorkout(context, ref, programDay, entries, name);
   }
 
   Future<void> _addExercise(
@@ -265,6 +280,7 @@ class WorkoutsScreen extends ConsumerWidget {
 
   Future<void> _startWorkout(
     BuildContext context,
+    WidgetRef ref,
     int programDay,
     List<WorkoutPlanEntry> entries,
     String? programName,
@@ -278,6 +294,11 @@ class WorkoutsScreen extends ConsumerWidget {
         ),
       ),
     );
+    if (context.mounted) {
+      // Сессия могла завершиться — обновляем отметку выполнения.
+      ref.invalidate(todayWorkoutStateProvider);
+      ref.invalidate(workoutCompletionProvider);
+    }
   }
 }
 
@@ -350,12 +371,120 @@ class _WeekStrip extends StatelessWidget {
   }
 }
 
+class _TodayStatus extends StatelessWidget {
+  const _TodayStatus({required this.state, required this.onToggle});
+
+  final TodayWorkoutState state;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final completed = state.completed;
+
+    return Card(
+      color: completed ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  completed ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: completed
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        completed
+                            ? 'Тренировка отмечена выполненной'
+                            : 'Отметить тренировку выполненной',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: completed
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        completed
+                            ? 'Можно снять отметку, если передумали'
+                            : 'Без прохождения сессии — просто фиксация факта',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: completed
+                              ? scheme.onPrimaryContainer.withValues(
+                                  alpha: 0.75,
+                                )
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch.adaptive(value: completed, onChanged: onToggle),
+              ],
+            ),
+            if (state.healthWorkouts > 0 && !completed)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.favorite_outline,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Health Connect: ${state.healthWorkouts} тренировок, '
+                        '${state.healthMinutes} мин',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => onToggle(true),
+                      child: const Text('Засчитать'),
+                    ),
+                  ],
+                ),
+              )
+            else if (state.healthWorkouts > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Health Connect: ${state.healthWorkouts} тренировок, '
+                  '${state.healthMinutes} мин',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RestDay extends StatelessWidget {
   const _RestDay({
     required this.weekday,
     required this.note,
     required this.firstName,
     required this.secondName,
+    required this.healthWorkouts,
+    required this.healthMinutes,
     required this.onStart,
     required this.onSchedule,
   });
@@ -364,6 +493,8 @@ class _RestDay extends StatelessWidget {
   final String? note;
   final String firstName;
   final String secondName;
+  final int healthWorkouts;
+  final int healthMinutes;
   final ValueChanged<int> onStart;
   final VoidCallback onSchedule;
 
@@ -407,6 +538,18 @@ class _RestDay extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (healthWorkouts > 0) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Health Connect: $healthWorkouts тренировок · '
+                    '$healthMinutes мин',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

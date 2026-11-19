@@ -1,4 +1,4 @@
-﻿import 'package:sqflite/sqflite.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../../../core/day_key.dart';
 import '../../models/exercise_log.dart';
@@ -133,5 +133,32 @@ class WorkoutDao {
       programDay == 0 ? null : [programDay],
     );
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<bool> isCompleted(String day, int programDay) async {
+    final session = await sessionForDay(day, programDay);
+    return session?.isFinished ?? false;
+  }
+
+  /// Ручная отметка «выполнено» без прохождения сессии.
+  Future<void> setCompleted(
+    String day,
+    int programDay, {
+    required bool completed,
+  }) async {
+    final session = await startSession(programDay: programDay, day: day);
+    final id = session.id;
+    if (id == null) return;
+
+    if (completed) {
+      await finishSession(id);
+    } else {
+      await _db.update(
+        Tables.workoutSessions,
+        {'finished_at': null},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
   }
 }

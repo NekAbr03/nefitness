@@ -390,3 +390,17 @@ Future<void> seedWorkoutPrograms(DatabaseExecutor db) async {
   batch.execute(kSchemaV5[1]);
   await batch.commit(noResult: true);
 }
+
+/// DDL версии 6: тренировки из Health Connect в дневном агрегате.
+const List<String> kSchemaV6 = <String>[
+  "ALTER TABLE ${Tables.healthDays} "
+      "ADD COLUMN workout_count INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE ${Tables.healthDays} "
+      "ADD COLUMN workout_minutes INTEGER NOT NULL DEFAULT 0",
+];
+
+Future<void> upgradeToV6(DatabaseExecutor db) async {
+  for (final statement in kSchemaV6) {
+    await db.execute(statement);
+  }
+}

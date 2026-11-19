@@ -15,6 +15,8 @@ class HealthDay {
     this.sleepMinutes,
     this.sleepStart,
     this.sleepEnd,
+    this.workoutCount = 0,
+    this.workoutMinutes = 0,
     required this.syncedAt,
   });
 
@@ -29,6 +31,10 @@ class HealthDay {
   final DateTime? sleepStart;
   final DateTime? sleepEnd;
 
+  /// Тренировки из Health Connect за день (GadgetBridge и часы).
+  final int workoutCount;
+  final int workoutMinutes;
+
   /// Когда последний раз успешно синхронизировались с Health Connect.
   final DateTime syncedAt;
 
@@ -40,6 +46,8 @@ class HealthDay {
     Object? sleepMinutes = _unset,
     Object? sleepStart = _unset,
     Object? sleepEnd = _unset,
+    int? workoutCount,
+    int? workoutMinutes,
     DateTime? syncedAt,
   }) {
     return HealthDay(
@@ -66,6 +74,8 @@ class HealthDay {
     'sleep_minutes': sleepMinutes,
     'sleep_start': dateToMsOrNull(sleepStart),
     'sleep_end': dateToMsOrNull(sleepEnd),
+    'workout_count': workoutCount,
+    'workout_minutes': workoutMinutes,
     'synced_at': dateToMs(syncedAt),
   };
 
@@ -76,6 +86,8 @@ class HealthDay {
     sleepMinutes: intOrNull(map['sleep_minutes']),
     sleepStart: dateOrNull(map['sleep_start']),
     sleepEnd: dateOrNull(map['sleep_end']),
+    workoutCount: intOr(map['workout_count']),
+    workoutMinutes: intOr(map['workout_minutes']),
     syncedAt: dateFrom(map['synced_at']),
   );
 
@@ -89,6 +101,8 @@ class HealthDay {
           other.sleepMinutes == sleepMinutes &&
           other.sleepStart == sleepStart &&
           other.sleepEnd == sleepEnd &&
+          other.workoutCount == workoutCount &&
+          other.workoutMinutes == workoutMinutes &&
           other.syncedAt == syncedAt;
 
   @override

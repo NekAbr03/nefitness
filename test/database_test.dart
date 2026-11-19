@@ -349,6 +349,34 @@ void main() {
     expect((await db.workoutPlans.programNames())[1], 'Push');
   });
 
+  test('отметка выполнения тренировки ставится и снимается', () async {
+    const day = '2026-11-19';
+    expect(await db.workouts.isCompleted(day, 1), isFalse);
+
+    await db.workouts.setCompleted(day, 1, completed: true);
+    expect(await db.workouts.isCompleted(day, 1), isTrue);
+
+    await db.workouts.setCompleted(day, 1, completed: false);
+    expect(await db.workouts.isCompleted(day, 1), isFalse);
+  });
+
+  test('тренировки Health Connect сохраняются в дневном агрегате', () async {
+    final now = DateTime(2026, 11, 19, 12);
+    await db.health.upsert(
+      HealthDay(
+        day: '2026-11-19',
+        steps: 4000,
+        workoutCount: 2,
+        workoutMinutes: 55,
+        syncedAt: now,
+      ),
+    );
+
+    final loaded = await db.health.forDay('2026-11-19');
+    expect(loaded?.workoutCount, 2);
+    expect(loaded?.workoutMinutes, 55);
+  });
+
   test('агрегированная статистика и транзакция доступны', () async {
     final now = DateTime(2026, 11, 18);
     await db.transaction((txn) async {

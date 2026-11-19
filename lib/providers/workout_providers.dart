@@ -5,6 +5,7 @@ import '../data/models/exercise.dart';
 import '../data/models/parsed_workout_plan.dart';
 import '../data/models/workout_plan_item.dart';
 import '../data/models/workout_week_day.dart';
+import '../../core/day_key.dart';
 import 'app_providers.dart';
 
 /// Выбранный день недели (1 — понедельник … 7 — воскресенье).
@@ -77,6 +78,61 @@ final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
     programDay: programDay,
     programName: names[programDay],
     entries: entries,
+  );
+});
+
+final workoutCompletionProvider = FutureProvider.family<bool, int>((
+  ref,
+  programDay,
+) {
+  return ref
+      .watch(appDatabaseProvider)
+      .workouts
+      .isCompleted(todayKey(), programDay);
+});
+
+/// Состояние сегодняшнего дня: отметка выполнения и тренировки из Health Connect.
+class TodayWorkoutState {
+  const TodayWorkoutState({
+    required this.isToday,
+    required this.programDay,
+    required this.completed,
+    required this.healthWorkouts,
+    required this.healthMinutes,
+    required this.healthSynced,
+  });
+
+  final bool isToday;
+  final int? programDay;
+  final bool completed;
+  final int healthWorkouts;
+  final int healthMinutes;
+  final bool healthSynced;
+}
+
+final todayWorkoutStateProvider = FutureProvider<TodayWorkoutState>((
+  ref,
+) async {
+  final weekday = ref.watch(selectedWeekdayProvider);
+  final today = DateTime.now().weekday;
+  final selected = await ref.watch(selectedWorkoutProvider.future);
+  final programDay = selected.programDay;
+  final isToday = weekday == today;
+
+  var completed = false;
+  if (programDay != null && isToday) {
+    completed = await ref.watch(workoutCompletionProvider(programDay).future);
+  }
+
+  final health = await ref.watch(appDatabaseProvider).health.forDay(todayKey());
+
+  return TodayWorkoutState(
+    isToday: isToday,
+    programDay: programDay,
+    completed: completed,
+    healthWorkouts: health?.workoutCount ?? 0,
+    healthMinutes: health?.workoutMinutes ?? 0,
+    healthSynced: health != null,
   );
 });
 
@@ -240,5 +296,14 @@ class WorkoutActions {
     await _ref.read(appDatabaseProvider).workoutPlans.renameProgram(id, name);
     _ref.invalidate(workoutProgramsProvider);
     _ref.invalidate(selectedWorkoutProvider);
+  }
+
+  Future<void> setCompleted(int programDay, {required bool completed}) async {
+    await _ref
+        .read(appDatabaseProvider)
+        .workouts
+        .setCompleted(todayKey(), programDay, completed: completed);
+    _ref.invalidate(workoutCompletionProvider);
+    _ref.invalidate(todayWorkoutStateProvider);
   }
 }

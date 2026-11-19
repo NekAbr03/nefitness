@@ -21,6 +21,9 @@
     <!-- Health Connect: сон. -->
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
 
+    <!-- Health Connect: тренировки, которые пишет GadgetBridge и часы. -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+
     <!-- Health Connect: состав тела с умных весов. -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
