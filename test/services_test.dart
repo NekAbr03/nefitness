@@ -683,4 +683,41 @@ void main() {
       expect(plan.note, contains('Прогрессия'));
     });
   });
+
+  group('Расписание недели', () {
+    test('разбирает дни и отдых, в том числе строковые значения', () async {
+      final settings = AppSettings.defaults().copyWith(
+        baseUrl: 'https://example.test/v1',
+        textModelId: 'coach-model',
+      );
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content':
+                      '{"days":{"1":1,"2":"rest","3":2,"4":null,"5":"1",'
+                      '"6":null,"7":null},"note":"две тренировки"}',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      final split = await AiFoodParser(
+        client: client,
+      ).generateWeekSplit(settings: settings, apiKey: 'secret');
+
+      expect(split.days[1], 1);
+      expect(split.days[2], isNull);
+      expect(split.days[3], 2);
+      expect(split.days[5], 1);
+      expect(split.trainingDays, 3);
+      expect(split.note, 'две тренировки');
+    });
+  });
 }

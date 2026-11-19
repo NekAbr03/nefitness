@@ -1,22 +1,31 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/exercise.dart';
 import '../data/models/parsed_workout_plan.dart';
 import '../data/models/workout_plan_item.dart';
+import '../data/models/workout_week_day.dart';
 import 'app_providers.dart';
 
-/// Выбранный день программы (1 или 2).
-final selectedProgramDayProvider =
-    NotifierProvider<SelectedProgramDayController, int>(
-      SelectedProgramDayController.new,
+/// Выбранный день недели (1 — понедельник … 7 — воскресенье).
+final selectedWeekdayProvider =
+    NotifierProvider<SelectedWeekdayController, int>(
+      SelectedWeekdayController.new,
     );
 
-class SelectedProgramDayController extends Notifier<int> {
+class SelectedWeekdayController extends Notifier<int> {
   @override
-  int build() => 1;
+  int build() => DateTime.now().weekday;
 
-  void select(int day) => state = day.clamp(1, 2);
+  void select(int weekday) => state = weekday.clamp(1, 7);
+
+  void today() => state = DateTime.now().weekday;
 }
+
+/// Расписание недели: какой шаблон тренировки стоит на каждом дне.
+final workoutWeekProvider = FutureProvider<List<WorkoutWeekDay>>((ref) {
+  return ref.watch(appDatabaseProvider).workoutPlans.week();
+});
 
 final workoutPlanProvider = FutureProvider.family<List<WorkoutPlanEntry>, int>((
   ref,
@@ -27,6 +36,34 @@ final workoutPlanProvider = FutureProvider.family<List<WorkoutPlanEntry>, int>((
 
 final exerciseCatalogProvider = FutureProvider<List<Exercise>>((ref) {
   return ref.watch(appDatabaseProvider).workoutPlans.catalog();
+});
+
+/// Итог для экрана: статус выбранного дня и его упражнения.
+class SelectedWorkout {
+  const SelectedWorkout({
+    required this.day,
+    required this.programDay,
+    required this.entries,
+  });
+
+  final WorkoutWeekDay? day;
+  final int? programDay;
+  final List<WorkoutPlanEntry> entries;
+
+  bool get isRest => programDay == null;
+}
+
+final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
+  final weekday = ref.watch(selectedWeekdayProvider);
+  final week = await ref.watch(workoutWeekProvider.future);
+  final day = week.firstWhereOrNull((value) => value.weekday == weekday);
+  final programDay = day?.programDay;
+
+  final entries = programDay == null
+      ? const <WorkoutPlanEntry>[]
+      : await ref.watch(workoutPlanProvider(programDay).future);
+
+  return SelectedWorkout(day: day, programDay: programDay, entries: entries);
 });
 
 final workoutActionsProvider = Provider<WorkoutActions>(WorkoutActions.new);
@@ -146,6 +183,24 @@ class WorkoutActions {
     await saveDay(programDay, items);
   }
 
+  Future<void> saveWeek(Iterable<WorkoutWeekDay> days) async {
+    await _ref.read(appDatabaseProvider).workoutPlans.saveWeek(days);
+    _ref.invalidate(workoutWeekProvider);
+  }
+
+  Future<void> applyWeekSplit(ParsedWeekSplit split) async {
+    final now = DateTime.now();
+    await saveWeek([
+      for (var weekday = 1; weekday <= 7; weekday++)
+        WorkoutWeekDay(
+          weekday: weekday,
+          programDay: split.days[weekday],
+          note: split.note,
+          updatedAt: now,
+        ),
+    ]);
+  }
+
   Future<List<WorkoutPlanEntry>> _entries(int programDay) {
     return _ref
         .read(appDatabaseProvider)
@@ -156,5 +211,14 @@ class WorkoutActions {
   void refresh(int programDay) {
     _ref.invalidate(workoutPlanProvider(programDay));
     _ref.invalidate(exerciseCatalogProvider);
+    _ref.invalidate(selectedWorkoutProvider);
+  }
+
+  Future<void> restoreDefaults() async {
+    await _ref.read(appDatabaseProvider).workoutPlans.restoreDefaults();
+    _ref.invalidate(exerciseCatalogProvider);
+    refresh(1);
+    refresh(2);
+    _ref.invalidate(workoutWeekProvider);
   }
 }

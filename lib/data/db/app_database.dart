@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -27,7 +28,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static const String fileName = 'recomp.db';
 
   /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
@@ -38,6 +39,7 @@ class AppDatabase {
         1: createSchemaV1,
         2: upgradeToV2,
         3: upgradeToV3,
+        4: upgradeToV4,
       };
 
   late final ProfileDao profile = ProfileDao(_db);
@@ -81,7 +83,44 @@ class AppDatabase {
       ),
     );
 
-    return AppDatabase._(db);
+    final appDatabase = AppDatabase._(db);
+    await appDatabase._ensureReferenceData();
+    return appDatabase;
+  }
+
+  /// Самовосстановление справочника: если миграция когда-то не досидила
+  /// упражнения (или база пришла из старого бэкапа), засеваем их при открытии.
+  Future<void> _ensureReferenceData() async {
+    final count =
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.exercises}'),
+        ) ??
+        0;
+    final planCount =
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.workoutPlanItems}'),
+        ) ??
+        0;
+    final calendarCount =
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.workoutCalendar}'),
+        ) ??
+        0;
+    final sessionCount =
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.workoutSessions}'),
+        ) ??
+        0;
+    debugPrint(
+      'neFitness DB: exercises=$count plans=$planCount calendar=$calendarCount '
+      'sessions=$sessionCount',
+    );
+    if (count == 0 || (planCount == 0 && sessionCount == 0)) {
+      await seedWorkoutDefaults(_db);
+    }
+    if (calendarCount == 0) {
+      await seedWorkoutCalendar(_db);
+    }
   }
 
   static Future<void> _onConfigure(Database db) async {

@@ -268,6 +268,8 @@ Future<void> upgradeToV3(DatabaseExecutor db) async {
 }
 
 const List<String> _workoutSeed = <String>[
+  // Android execSQL выполняет только ОДИН statement на вызов, поэтому
+  // упражнения и пункты плана — отдельные элементы списка.
   '''
   INSERT OR IGNORE INTO ${Tables.exercises}
     (key, name, description, kind, sets, target_reps, target_seconds,
@@ -292,8 +294,9 @@ const List<String> _workoutSeed = <String>[
     ('plank', 'Планка',
      'Локти под плечами, таз не провисает и не задирается, пресс и ягодицы напряжены. Дышите ровно. Остановитесь, если начинает тянуть поясницу.',
      'hold', 3, NULL, 45, 60, 'Кор', 'Пол', 0,
-     CAST(strftime('%s','now') AS INTEGER) * 1000);
-
+     CAST(strftime('%s','now') AS INTEGER) * 1000)
+  ''',
+  '''
   INSERT OR IGNORE INTO ${Tables.workoutPlanItems}
     (program_day, exercise_key, position, sets, target_reps, target_seconds, rest_seconds)
   VALUES
@@ -304,6 +307,54 @@ const List<String> _workoutSeed = <String>[
     (2, 'pullups', 0, 3, 8, NULL, 120),
     (2, 'pushups', 1, 3, 12, NULL, 90),
     (2, 'glute_bridge', 2, 3, 15, NULL, 75),
-    (2, 'plank', 3, 3, NULL, 45, 60);
+    (2, 'plank', 3, 3, NULL, 45, 60)
   ''',
 ];
+
+/// DDL версии 4: распределение тренировок по дням недели.
+const List<String> kSchemaV4 = <String>[
+  '''
+  CREATE TABLE ${Tables.workoutCalendar} (
+    weekday INTEGER PRIMARY KEY,
+    program_day INTEGER,
+    note TEXT,
+    updated_at INTEGER NOT NULL,
+    CHECK (weekday BETWEEN 1 AND 7),
+    CHECK (program_day IS NULL OR program_day IN (1, 2))
+  )
+  ''',
+];
+
+const List<String> _calendarSeed = <String>[
+  '''
+  INSERT OR IGNORE INTO ${Tables.workoutCalendar}
+    (weekday, program_day, updated_at)
+  VALUES
+    (1, 1, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (2, 2, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (3, NULL, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (4, 1, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (5, 2, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (6, NULL, CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (7, NULL, CAST(strftime('%s','now') AS INTEGER) * 1000)
+  ''',
+];
+
+/// Пн/Чт — день 1, Вт/Пт — день 2, остальное отдых.
+Future<void> seedWorkoutCalendar(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in _calendarSeed) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+}
+
+/// Миграция `3 → 4`.
+Future<void> upgradeToV4(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in kSchemaV4) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+  await seedWorkoutCalendar(db);
+}

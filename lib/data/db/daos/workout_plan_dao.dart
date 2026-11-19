@@ -3,6 +3,8 @@ import 'package:sqflite/sqflite.dart';
 import '../../models/enums.dart';
 import '../../models/exercise.dart';
 import '../../models/workout_plan_item.dart';
+import '../../models/workout_week_day.dart';
+import '../schema.dart';
 import '../tables.dart';
 
 /// Программа тренировок: библиотека упражнений и пункты плана по дням.
@@ -139,4 +141,46 @@ class WorkoutPlanDao {
       updatedAt: now,
     );
   }
+
+  Future<List<WorkoutWeekDay>> week() async {
+    final rows = await _db.query(
+      Tables.workoutCalendar,
+      orderBy: 'weekday ASC',
+    );
+    return rows.map(WorkoutWeekDay.fromMap).toList(growable: false);
+  }
+
+  Future<WorkoutWeekDay?> forWeekday(int weekday) async {
+    final rows = await _db.query(
+      Tables.workoutCalendar,
+      where: 'weekday = ?',
+      whereArgs: [weekday],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return WorkoutWeekDay.fromMap(rows.first);
+  }
+
+  Future<void> saveWeekday(int weekday, int? programDay) async {
+    await _db.insert(Tables.workoutCalendar, {
+      'weekday': weekday,
+      'program_day': programDay,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> saveWeek(Iterable<WorkoutWeekDay> days) async {
+    final batch = _db.batch();
+    for (final day in days) {
+      batch.insert(
+        Tables.workoutCalendar,
+        day.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// Возвращает базовые упражнения и программу обоих дней.
+  Future<void> restoreDefaults() => seedWorkoutDefaults(_db);
 }

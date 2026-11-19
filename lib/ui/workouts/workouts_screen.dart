@@ -2,19 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/workout_plan_item.dart';
+import '../../data/models/workout_week_day.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/workout_providers.dart';
 import 'ai_plan_sheet.dart';
+import 'week_schedule_sheet.dart';
 import 'workout_sheets.dart';
 import 'workout_session_screen.dart';
 
-/// Программа тренировок: инструкции, редактирование, запуск сессии.
+/// Программа тренировок по дням недели: инструкции, правка, запуск сессии.
 class WorkoutsScreen extends ConsumerWidget {
   const WorkoutsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final day = ref.watch(selectedProgramDayProvider);
-    final plan = ref.watch(workoutPlanProvider(day));
+    final weekday = ref.watch(selectedWeekdayProvider);
+    final week = ref.watch(workoutWeekProvider).asData?.value ?? const [];
+    final selected = ref.watch(selectedWorkoutProvider);
+    final programDay = selected.asData?.value.programDay;
+    final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -22,89 +28,149 @@ class WorkoutsScreen extends ConsumerWidget {
         title: const Text('Тренировки'),
         actions: [
           IconButton(
+            tooltip: 'Расписание недели',
+            onPressed: () => showWeekScheduleSheet(context),
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
+          IconButton(
             tooltip: 'Составить план с тренером',
-            onPressed: () => showAiPlanSheet(context, programDay: day),
+            onPressed: programDay == null
+                ? null
+                : () => showAiPlanSheet(context, programDay: programDay),
             icon: const Icon(Icons.auto_awesome_outlined),
           ),
           IconButton(
             tooltip: 'Добавить упражнение',
-            onPressed: () => _addExercise(context, ref, day),
+            onPressed: programDay == null
+                ? null
+                : () => _addExercise(context, ref, programDay),
             icon: const Icon(Icons.add),
           ),
         ],
       ),
-      body: plan.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Не удалось загрузить программу: $error'),
+      body: Column(
+        children: [
+          _WeekStrip(
+            week: week,
+            selected: weekday,
+            onSelect: (value) =>
+                ref.read(selectedWeekdayProvider.notifier).select(value),
           ),
-        ),
-        data: (entries) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('День 1')),
-                ButtonSegment(value: 2, label: Text('День 2')),
-              ],
-              selected: {day},
-              showSelectedIcon: false,
-              onSelectionChanged: (values) => ref
-                  .read(selectedProgramDayProvider.notifier)
-                  .select(values.first),
+          Expanded(
+            child: selected.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('Не удалось загрузить тренировку: $error'),
+                ),
+              ),
+              data: (value) {
+                if (value.isRest) {
+                  return _RestDay(
+                    weekday: value.day?.shortLabel ?? '',
+                    note: value.day?.note,
+                    onStart: (day) => _startExtra(context, ref, day),
+                    onSchedule: () => showWeekScheduleSheet(context),
+                  );
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                  children: [
+                    Text(
+                      'День ${value.programDay} · ${value.entries.length} упражнений',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Нажмите на карточку, чтобы раскрыть инструкцию',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (value.entries.isEmpty)
+                      _EmptyPlan(
+                        onAi: () => showAiPlanSheet(
+                          context,
+                          programDay: value.programDay!,
+                        ),
+                        onAdd: () =>
+                            _addExercise(context, ref, value.programDay!),
+                        onRestore: () =>
+                            ref.read(workoutActionsProvider).restoreDefaults(),
+                      )
+                    else ...[
+                      for (var index = 0; index < value.entries.length; index++)
+                        _PlanCard(
+                          entry: value.entries[index],
+                          index: index,
+                          total: value.entries.length,
+                          onEdit: () => _editEntry(
+                            context,
+                            ref,
+                            value.programDay!,
+                            value.entries[index],
+                          ),
+                          onDelete: () => _deleteEntry(
+                            context,
+                            ref,
+                            value.programDay!,
+                            index,
+                            value.entries[index],
+                          ),
+                          onMove: (delta) => ref
+                              .read(workoutActionsProvider)
+                              .move(value.programDay!, index, delta),
+                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _addExercise(context, ref, value.programDay!),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Добавить упражнение'),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 12),
-            if (entries.isEmpty)
-              _EmptyPlan(
-                onAi: () => showAiPlanSheet(context, programDay: day),
-                onAdd: () => _addExercise(context, ref, day),
-              )
-            else ...[
-              Text(
-                '${entries.length} упражнений · нажмите на карточку, чтобы '
-                'прочитать инструкцию',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (var index = 0; index < entries.length; index++)
-                _PlanCard(
-                  entry: entries[index],
-                  index: index,
-                  total: entries.length,
-                  onEdit: () => _editEntry(context, ref, day, entries[index]),
-                  onDelete: () =>
-                      _deleteEntry(context, ref, day, index, entries[index]),
-                  onMove: (delta) =>
-                      ref.read(workoutActionsProvider).move(day, index, delta),
-                ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => _addExercise(context, ref, day),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Добавить упражнение'),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: plan.asData?.value.isNotEmpty ?? false
+      floatingActionButton: (programDay != null && entries.isNotEmpty)
           ? Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: FloatingActionButton.extended(
                 heroTag: 'start-workout',
-                onPressed: () =>
-                    _startWorkout(context, day, plan.asData!.value),
+                onPressed: () => _startWorkout(context, programDay, entries),
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Начать'),
               ),
             )
           : null,
     );
+  }
+
+  Future<void> _startExtra(
+    BuildContext context,
+    WidgetRef ref,
+    int programDay,
+  ) async {
+    final entries = await ref
+        .read(appDatabaseProvider)
+        .workoutPlans
+        .entriesForDay(programDay);
+    if (!context.mounted) return;
+    if (entries.isEmpty) {
+      await showAiPlanSheet(context, programDay: programDay);
+      return;
+    }
+    await _startWorkout(context, programDay, entries);
   }
 
   Future<void> _addExercise(
@@ -196,6 +262,163 @@ class WorkoutsScreen extends ConsumerWidget {
         builder: (_) =>
             WorkoutSessionScreen(programDay: programDay, entries: entries),
       ),
+    );
+  }
+}
+
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({
+    required this.week,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<WorkoutWeekDay> week;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final byWeekday = {for (final day in week) day.weekday: day};
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Row(
+        children: [
+          for (var weekday = 1; weekday <= 7; weekday++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => onSelect(weekday),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selected == weekday
+                          ? theme.colorScheme.primaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          WorkoutWeekDay.shortLabels[weekday - 1],
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: selected == weekday
+                                ? theme.colorScheme.onPrimaryContainer
+                                : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: byWeekday[weekday]?.isRest ?? true
+                                ? theme.colorScheme.outlineVariant
+                                : theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestDay extends StatelessWidget {
+  const _RestDay({
+    required this.weekday,
+    required this.note,
+    required this.onStart,
+    required this.onSchedule,
+  });
+
+  final String weekday;
+  final String? note;
+  final ValueChanged<int> onStart;
+  final VoidCallback onSchedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.self_improvement,
+                  size: 40,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '$weekday — день отдыха',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Восстановление — часть плана. Если чувствуете силы, можно '
+                  'потренироваться вне графика.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (note != null && note!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    note!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => onStart(1),
+                        child: const Text('День 1'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => onStart(2),
+                        child: const Text('День 2'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: onSchedule,
+                  child: const Text('Изменить расписание недели'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -354,10 +577,15 @@ class _PlanCardState extends State<_PlanCard> {
 }
 
 class _EmptyPlan extends StatelessWidget {
-  const _EmptyPlan({required this.onAi, required this.onAdd});
+  const _EmptyPlan({
+    required this.onAi,
+    required this.onAdd,
+    required this.onRestore,
+  });
 
   final VoidCallback onAi;
   final VoidCallback onAdd;
+  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -394,6 +622,10 @@ class _EmptyPlan extends StatelessWidget {
               onPressed: onAdd,
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Добавить вручную'),
+            ),
+            TextButton(
+              onPressed: onRestore,
+              child: const Text('Вернуть базовую программу'),
             ),
           ],
         ),

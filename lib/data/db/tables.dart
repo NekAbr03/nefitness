@@ -14,4 +14,5 @@ class Tables {
   static const String chatMessages = 'chat_messages';
   static const String exercises = 'exercise_catalog';
   static const String workoutPlanItems = 'workout_plan_items';
+  static const String workoutCalendar = 'workout_calendar';
 }

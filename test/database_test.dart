@@ -332,6 +332,17 @@ void main() {
     expect(updated.first.item.note, 'проверка');
   });
 
+  test('неделя тренировок засеяна и меняется', () async {
+    final week = await db.workoutPlans.week();
+    expect(week.length, 7);
+    expect(week.firstWhere((day) => day.weekday == 1).programDay, 1);
+    expect(week.firstWhere((day) => day.weekday == 2).programDay, 2);
+    expect(week.firstWhere((day) => day.weekday == 3).isRest, isTrue);
+
+    await db.workoutPlans.saveWeekday(3, 2);
+    expect((await db.workoutPlans.forWeekday(3))?.programDay, 2);
+  });
+
   test('агрегированная статистика и транзакция доступны', () async {
     final now = DateTime(2026, 11, 18);
     await db.transaction((txn) async {

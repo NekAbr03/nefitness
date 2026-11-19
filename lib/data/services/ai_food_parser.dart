@@ -496,6 +496,90 @@ class AiFoodParser {
     );
   }
 
+  /// Распределяет две готовые программы по дням недели с учётом восстановления.
+  Future<ParsedWeekSplit> generateWeekSplit({
+    required AppSettings settings,
+    required String apiKey,
+    String? constraints,
+  }) async {
+    if (settings.textModelId.trim().isEmpty) {
+      throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': settings.textModelId.trim(),
+        'temperature': 0.3,
+        'max_tokens': 900,
+        'response_format': {'type': 'json_object'},
+        'messages': [
+          {'role': 'system', 'content': _weekSplitPrompt(constraints?.trim())},
+          {'role': 'user', 'content': 'Распредели тренировки на неделю.'},
+        ],
+      },
+    );
+
+    return _parseWeekSplit(reply.content);
+  }
+
+  ParsedWeekSplit _parseWeekSplit(String raw) {
+    final jsonText = _extractJson(raw);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonText);
+    } catch (_) {
+      throw AiParserException('Тренер вернул не JSON с расписанием.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Неожиданная структура расписания.');
+    }
+
+    final rawDays = decoded['days'];
+    if (rawDays is! Map) {
+      throw AiParserException('В ответе нет поля days.');
+    }
+
+    final days = <int, int?>{};
+    for (var weekday = 1; weekday <= 7; weekday++) {
+      final value = rawDays['$weekday'] ?? rawDays[weekday];
+      final parsed = _toInt(value);
+      days[weekday] = (parsed == 1 || parsed == 2) ? parsed : null;
+    }
+
+    if (days.values.whereType<int>().isEmpty) {
+      throw AiParserException('Тренер не назначил ни одной тренировки.');
+    }
+
+    return ParsedWeekSplit(
+      days: days,
+      note: decoded['note'] is String
+          ? (decoded['note'] as String).trim()
+          : null,
+    );
+  }
+
+  String _weekSplitPrompt(String? constraints) =>
+      '''
+Ты — тренер. У пользователя есть две готовые программы:
+A (день 1): стойка на руках у стены, отжимания, ягодичный мостик, планка.
+B (день 2): подтягивания, отжимания, ягодичный мостик, планка.
+
+Распредели их по дням недели с учётом восстановления и бережного отношения к
+колену (без прыжков). Дополнительные условия: ${constraints == null || constraints.isEmpty ? 'нет' : constraints}.
+
+Правила:
+1. 3–4 тренировки в неделю, между тяжёлыми днями — отдых.
+2. Не ставь A и B в соседние дни, если это перегружает плечи.
+3. Дни без тренировок — null.
+4. Верни РОВНО JSON:
+{"days":{"1":1,"2":null,"3":2,"4":null,"5":1,"6":null,"7":null},
+ "note":"короткое пояснение"}
+где 1 — понедельник, 7 — воскресенье, значение — номер программы A/B или null.
+
+  ''';
+
   String _workoutPrompt(int programDay, String? constraints) =>
       '''
 Ты — тренер по домашним силовым тренировкам. Составь программу на день
@@ -916,6 +1000,17 @@ $context
     final lastBrace = cleaned.lastIndexOf('}');
     if (firstBrace == -1 || lastBrace <= firstBrace) return cleaned;
     return cleaned.substring(firstBrace, lastBrace + 1);
+  }
+
+  int? _toInt(Object? value) {
+    if (value == null) return null;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final normalized = value.trim().toLowerCase();
+      if (normalized == 'rest' || normalized == 'отдых') return null;
+      return int.tryParse(normalized);
+    }
+    return null;
   }
 
   double? _toDouble(Object? value) {

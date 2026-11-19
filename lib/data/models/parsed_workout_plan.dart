@@ -38,3 +38,17 @@ class ParsedWorkoutPlan {
 
   bool get isEmpty => items.isEmpty;
 }
+
+/// Распределение тренировок по дням недели от тренера.
+@immutable
+class ParsedWeekSplit {
+  const ParsedWeekSplit({required this.days, this.note});
+
+  /// 1 — понедельник … 7 — воскресенье. null — отдых.
+  final Map<int, int?> days;
+  final String? note;
+
+  int get trainingDays => days.values.whereType<int>().length;
+
+  bool get isEmpty => days.isEmpty;
+}
