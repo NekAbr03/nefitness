@@ -1,0 +1,848 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/ai_presets.dart';
+import '../../data/models/app_settings.dart';
+import '../../data/models/enums.dart';
+import '../../data/models/user_profile.dart';
+import '../../data/services/ai_food_parser.dart';
+import '../../providers/discovery_providers.dart';
+import '../../providers/food_providers.dart';
+import '../../providers/schedule_providers.dart';
+import '../../providers/settings_providers.dart';
+import '../schedule/schedule_import_sheet.dart';
+import 'model_picker_sheet.dart';
+
+/// BYOK-настройки: провайдер, ключ, модели и личные цели.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsControllerProvider);
+    final apiKey = ref.watch(apiKeyControllerProvider);
+    final profile = ref.watch(profileControllerProvider);
+
+    final settingsValue = settings.asData?.value;
+    final profileValue = profile.asData?.value;
+    final keyLoaded = apiKey.asData != null;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Настройки')),
+      body: SafeArea(
+        bottom: false,
+        child: settingsValue == null || profileValue == null || !keyLoaded
+            ? settings.hasError
+                  ? _SettingsError(message: '${settings.error}')
+                  : const Center(child: CircularProgressIndicator())
+            : _SettingsBody(
+                key: ValueKey(settingsValue.updatedAt.millisecondsSinceEpoch),
+                settings: settingsValue,
+                profile: profileValue,
+                apiKey: apiKey.asData?.value,
+              ),
+      ),
+    );
+  }
+}
+
+class _SettingsError extends StatelessWidget {
+  const _SettingsError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('Не удалось загрузить настройки: $message'),
+      ),
+    );
+  }
+}
+
+class _SettingsBody extends ConsumerStatefulWidget {
+  const _SettingsBody({
+    super.key,
+    required this.settings,
+    required this.profile,
+    required this.apiKey,
+  });
+
+  final AppSettings settings;
+  final UserProfile profile;
+  final String? apiKey;
+
+  @override
+  ConsumerState<_SettingsBody> createState() => _SettingsBodyState();
+}
+
+class _SettingsBodyState extends ConsumerState<_SettingsBody> {
+  late final TextEditingController _baseUrl;
+  late final TextEditingController _textModel;
+  late final TextEditingController _visionModel;
+  late final TextEditingController _apiKey;
+  late final TextEditingController _deficit;
+  late final TextEditingController _protein;
+  late final TextEditingController _activity;
+  late final TextEditingController _height;
+  late final TextEditingController _birthYear;
+
+  bool _showKey = false;
+  bool _saving = false;
+  bool _testing = false;
+  bool _testingVision = false;
+  String? _error;
+  Timer? _detectTimer;
+  String? _lastDetectedKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _baseUrl = TextEditingController(text: widget.settings.baseUrl);
+    _textModel = TextEditingController(text: widget.settings.textModelId);
+    _visionModel = TextEditingController(text: widget.settings.visionModelId);
+    _apiKey = TextEditingController(text: widget.apiKey ?? '');
+    _deficit = TextEditingController(
+      text: widget.profile.targetDeficitKcal.toString(),
+    );
+    _protein = TextEditingController(
+      text: widget.profile.proteinGPerKg.toStringAsFixed(1),
+    );
+    _activity = TextEditingController(
+      text: widget.profile.activityFactor.toStringAsFixed(2),
+    );
+    _height = TextEditingController(
+      text: widget.profile.heightCm == null
+          ? ''
+          : widget.profile.heightCm!.toStringAsFixed(0),
+    );
+    _birthYear = TextEditingController(
+      text: widget.profile.birthYear?.toString() ?? '',
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.updatedAt != widget.settings.updatedAt) {
+      _syncFromSettings();
+    }
+  }
+
+  void _syncFromSettings() {
+    _baseUrl.text = widget.settings.baseUrl;
+    _textModel.text = widget.settings.textModelId;
+    _visionModel.text = widget.settings.visionModelId;
+  }
+
+  @override
+  void dispose() {
+    _detectTimer?.cancel();
+    for (final controller in [
+      _baseUrl,
+      _textModel,
+      _visionModel,
+      _apiKey,
+      _deficit,
+      _protein,
+      _activity,
+      _height,
+      _birthYear,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  AppSettings _composeSettings() {
+    return widget.settings.copyWith(
+      baseUrl: _baseUrl.text.trim(),
+      textModelId: _textModel.text.trim(),
+      visionModelId: _visionModel.text.trim(),
+    );
+  }
+
+  Future<void> _save() async {
+    final baseUrl = _baseUrl.text.trim();
+    if (baseUrl.isEmpty || !baseUrl.startsWith('http')) {
+      setState(
+        () => _error = 'Base URL должен начинаться с http:// или https://',
+      );
+      return;
+    }
+    if (_textModel.text.trim().isEmpty) {
+      setState(() => _error = 'Укажите Model ID для текста');
+      return;
+    }
+
+    final deficit = int.tryParse(_deficit.text.trim());
+    if (deficit == null || deficit < 0 || deficit > 1500) {
+      setState(() => _error = 'Целевой дефицит — от 0 до 1500 ккал');
+      return;
+    }
+    final protein = double.tryParse(_protein.text.replaceAll(',', '.').trim());
+    if (protein == null || protein < 0.8 || protein > 3.5) {
+      setState(() => _error = 'Белок — от 0.8 до 3.5 г на кг');
+      return;
+    }
+    final activity = double.tryParse(
+      _activity.text.replaceAll(',', '.').trim(),
+    );
+    if (activity == null || activity < 1.0 || activity > 2.2) {
+      setState(() => _error = 'Коэффициент активности — от 1.0 до 2.2');
+      return;
+    }
+
+    final heightRaw = double.tryParse(_height.text.replaceAll(',', '.').trim());
+    if (_height.text.trim().isNotEmpty &&
+        (heightRaw == null || heightRaw < 100 || heightRaw > 250)) {
+      setState(() => _error = 'Рост — от 100 до 250 см');
+      return;
+    }
+    final year = int.tryParse(_birthYear.text.trim());
+    if (_birthYear.text.trim().isNotEmpty &&
+        (year == null || year < 1900 || year > DateTime.now().year - 10)) {
+      setState(() => _error = 'Год рождения выглядит некорректно');
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      await ref
+          .read(settingsControllerProvider.notifier)
+          .save(_composeSettings());
+      await ref.read(apiKeyControllerProvider.notifier).save(_apiKey.text);
+      await ref
+          .read(profileControllerProvider.notifier)
+          .updateWith(
+            (profile) => profile.copyWith(
+              targetDeficitKcal: deficit,
+              proteinGPerKg: protein,
+              activityFactor: activity,
+              heightCm: _height.text.trim().isEmpty ? null : heightRaw,
+              birthYear: _birthYear.text.trim().isEmpty ? null : year,
+            ),
+          );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Настройки сохранены')),
+      );
+    } catch (error) {
+      setState(() => _error = 'Не удалось сохранить: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _testConnection() async {
+    final settings = _composeSettings();
+    final key = _apiKey.text.trim();
+    if (key.isEmpty) {
+      setState(() => _error = 'Сначала введите API-ключ');
+      return;
+    }
+
+    setState(() {
+      _testing = true;
+      _error = null;
+    });
+
+    try {
+      final reply = await ref
+          .read(aiFoodParserProvider)
+          .testConnection(settings: settings, apiKey: key);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Связь есть'),
+          content: Text('Модель ${settings.textModelId} ответила: «$reply»'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Ок'),
+            ),
+          ],
+        ),
+      );
+    } on AiParserException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Ошибка проверки: $error');
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  /// Ключ OpenRouter начинается с sk-or-, Groq — с gsk_. Как только такой
+  /// ключ вставлен, провайдер, Base URL и дефолтные модели подставляются сами.
+  void _onKeyChanged(String value) {
+    _detectTimer?.cancel();
+    final key = value.trim();
+    if (key.length < 8) return;
+
+    _detectTimer = Timer(const Duration(milliseconds: 700), () async {
+      if (!mounted || _lastDetectedKey == key) return;
+
+      final detected = ref
+          .read(providerDiscoveryProvider)
+          .detectPreset(apiKey: key, baseUrl: _baseUrl.text);
+      if (detected == null || detected == AiProviderPreset.custom) return;
+
+      _lastDetectedKey = key;
+      if (detected == widget.settings.providerPreset) return;
+
+      // Сохраняем ключ, чтобы пересборка формы после смены пресета не потеряла ввод.
+      await ref.read(apiKeyControllerProvider.notifier).save(key);
+      await ref.read(settingsControllerProvider.notifier).applyPreset(detected);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Определён провайдер ${detected.label} — подставлены Base URL и модели',
+          ),
+        ),
+      );
+    });
+  }
+
+  Future<void> _pickModel({required bool forVision}) async {
+    final picked = await showModelPickerSheet(
+      context,
+      baseUrl: _baseUrl.text.trim(),
+      apiKey: _apiKey.text.trim(),
+      forVision: forVision,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (forVision) {
+        _visionModel.text = picked;
+      } else {
+        _textModel.text = picked;
+      }
+      _error = null;
+    });
+  }
+
+  Future<void> _testVision() async {
+    final settings = _composeSettings();
+    final key = _apiKey.text.trim();
+    if (key.isEmpty) {
+      setState(() => _error = 'Сначала введите API-ключ');
+      return;
+    }
+    if (settings.visionModelId.trim().isEmpty) {
+      setState(() => _error = 'Укажите Model ID для фото');
+      return;
+    }
+
+    setState(() {
+      _testingVision = true;
+      _error = null;
+    });
+
+    try {
+      final reply = await ref
+          .read(aiFoodParserProvider)
+          .testVision(settings: settings, apiKey: key);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Фото принимается'),
+          content: Text(
+            'Модель ${settings.visionModelId} обработала тестовую картинку '
+            'и ответила: «$reply».',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Ок'),
+            ),
+          ],
+        ),
+      );
+    } on AiParserException catch (error) {
+      if (!mounted) return;
+      final preset = AiPreset.forPreset(widget.settings.providerPreset);
+      final suggestion = preset.visionSuggestions.isEmpty
+          ? null
+          : preset.visionSuggestions.first;
+      setState(() {
+        _error = error.visionLikelyUnsupported
+            ? 'Модель ${settings.visionModelId} не принимает изображения. '
+                  '${suggestion == null ? 'Укажите мультимодальную модель.' : 'Попробуйте $suggestion.'}'
+            : error.message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Ошибка проверки фото: $error');
+    } finally {
+      if (mounted) setState(() => _testingVision = false);
+    }
+  }
+
+  Future<void> _openKeyPage() async {
+    final preset = AiPreset.forPreset(widget.settings.providerPreset);
+    if (preset.keysUrl.isEmpty) return;
+    final launched = await launchUrl(
+      Uri.parse(preset.keysUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть страницу ключей')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final preset = widget.settings.providerPreset;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
+      children: [
+        _Section(
+          title: 'Провайдер AI',
+          subtitle:
+              'Вставьте ключ — провайдер определится по префиксу, а Base URL и '
+              'модели подставятся автоматически. Если провайдер недоступен из '
+              'вашей сети, укажите Base URL своего прокси.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.auto_awesome,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      preset == AiProviderPreset.custom
+                          ? 'Провайдер: Custom — заполните Base URL вручную'
+                          : 'Провайдер: ${preset.label} · определён по ключу',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _baseUrl,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Base URL',
+                  hintText: 'https://openrouter.ai/api/v1',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _textModel,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: 'Model ID — текст',
+                  hintText: 'openai/gpt-oss-20b',
+                  suffixIcon: IconButton(
+                    tooltip: 'Выбрать из живого списка провайдера',
+                    onPressed: () => _pickModel(forVision: false),
+                    icon: const Icon(Icons.list_alt_outlined),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _visionModel,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: 'Model ID — фото',
+                  hintText: 'google/gemma-4-31b-it:free',
+                  suffixIcon: IconButton(
+                    tooltip: 'Выбрать мультимодальную модель',
+                    onPressed: () => _pickModel(forVision: true),
+                    icon: const Icon(Icons.list_alt_outlined),
+                  ),
+                ),
+              ),
+              if (AiPreset.forPreset(
+                widget.settings.providerPreset,
+              ).visionSuggestions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Модели, которые понимают фото:',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final model in AiPreset.forPreset(
+                      widget.settings.providerPreset,
+                    ).visionSuggestions)
+                      ActionChip(
+                        label: Text(
+                          model,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _visionModel.text = model;
+                            _error = null;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickModel(forVision: false),
+                      icon: const Icon(Icons.list_alt, size: 18),
+                      label: const Text('Модели для текста'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickModel(forVision: true),
+                      icon: const Icon(Icons.image_outlined, size: 18),
+                      label: const Text('Модели для фото'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _apiKey,
+                onChanged: _onKeyChanged,
+                obscureText: !_showKey,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: 'API Key',
+                  helperText:
+                      'Хранится в Android Keystore, не попадает в бэкап',
+                  suffixIcon: IconButton(
+                    tooltip: _showKey ? 'Скрыть' : 'Показать',
+                    onPressed: () => setState(() => _showKey = !_showKey),
+                    icon: Icon(
+                      _showKey ? Icons.visibility_off : Icons.visibility,
+                    ),
+                  ),
+                ),
+              ),
+              if (preset != AiProviderPreset.custom) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _openKeyPage,
+                    icon: const Icon(Icons.key, size: 18),
+                    label: Text('Получить ключ ${preset.label}'),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: _testingVision ? null : _testVision,
+                icon: _testingVision
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.image_outlined, size: 18),
+                label: Text(
+                  _testingVision
+                      ? 'Проверяем фото…'
+                      : 'Проверить модель для фото',
+                ),
+              ),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: _testing ? null : _testConnection,
+                icon: _testing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.wifi_tethering, size: 18),
+                label: Text(_testing ? 'Проверяем…' : 'Проверить связь'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Цели',
+          subtitle: 'Цель по калориям считается как расход минус этот дефицит.',
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _deficit,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Дефицит',
+                        suffixText: 'ккал',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _protein,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Белок',
+                        suffixText: 'г/кг',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _activity,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Активность',
+                        helperText: '1.2 покой · 1.55 средняя',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _height,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Рост',
+                        suffixText: 'см',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _birthYear,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Год рождения (для формулы BMR)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'График смен',
+          subtitle:
+              'Скриншот графика превращается в даты смен и выходных. '
+              'Статус дня виден на дашборде и попадает в контекст тренера.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _ScheduleSummary(),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () => showScheduleImportSheet(context),
+                icon: const Icon(Icons.calendar_month_outlined, size: 20),
+                label: const Text('Импортировать график'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Оформление',
+          child: SegmentedButton<AppThemePreference>(
+            segments: [
+              for (final value in AppThemePreference.values)
+                ButtonSegment(value: value, label: Text(value.label)),
+            ],
+            selected: {widget.settings.themePreference},
+            showSelectedIcon: false,
+            onSelectionChanged: (values) {
+              ref
+                  .read(settingsControllerProvider.notifier)
+                  .setTheme(values.first);
+            },
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.onErrorContainer),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined, size: 20),
+          label: Text(_saving ? 'Сохраняем…' : 'Сохранить настройки'),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _saving
+                ? null
+                : () => ref
+                      .read(settingsControllerProvider.notifier)
+                      .resetPresetDefaults(),
+            child: const Text('Сбросить модели пресета'),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Recomp 1.0.0 · все данные в SQLite на устройстве. '
+          'API-ключ не покидает телефон, кроме запросов к выбранному провайдеру.',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, this.subtitle, required this.child});
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                subtitle!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScheduleSummary extends ConsumerWidget {
+  const _ScheduleSummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final today = ref.watch(scheduleTodayProvider);
+    final upcoming =
+        ref.watch(scheduleUpcomingProvider).asData?.value ?? const [];
+    final type = today.asData?.value?.type;
+
+    return Row(
+      children: [
+        Icon(
+          type == null
+              ? Icons.event_busy_outlined
+              : type == WorkDayType.shift
+              ? Icons.work_outline
+              : Icons.weekend_outlined,
+          size: 20,
+          color: theme.colorScheme.primary,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                type == null
+                    ? 'Сегодня без отметки'
+                    : 'Сегодня: ${type.label.toLowerCase()}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                upcoming.isEmpty
+                    ? 'График ещё не загружен'
+                    : 'В графике ${upcoming.length} дн. вперёд',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

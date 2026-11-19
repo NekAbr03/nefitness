@@ -1,0 +1,140 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import 'daos/chat_dao.dart';
+import 'daos/food_entry_dao.dart';
+import 'daos/health_dao.dart';
+import 'daos/measurement_dao.dart';
+import 'daos/product_dao.dart';
+import 'daos/profile_dao.dart';
+import 'daos/schedule_dao.dart';
+import 'daos/settings_dao.dart';
+import 'daos/workout_dao.dart';
+import 'database_stats.dart';
+import 'schema.dart';
+import 'tables.dart';
+
+/// Единственная точка входа в локальную SQLite-базу.
+///
+/// Открывается один раз в `main()` и раздаётся через Riverpod. Все DAO — тонкие
+/// обёртки над одним и тем же [Database], поэтому транзакции между ними
+/// доступны через [transaction].
+class AppDatabase {
+  AppDatabase._(this._db);
+
+  final Database _db;
+
+  static const int schemaVersion = 2;
+  static const String fileName = 'recomp.db';
+
+  /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
+  /// переходе `oldVersion → oldVersion + 1`. Для новой версии достаточно
+  /// добавить запись `2: upgradeToV2` — остальной код не меняется.
+  static final Map<int, Future<void> Function(DatabaseExecutor)> _migrations =
+      <int, Future<void> Function(DatabaseExecutor)>{
+        1: createSchemaV1,
+        2: upgradeToV2,
+      };
+
+  late final ProfileDao profile = ProfileDao(_db);
+  late final MeasurementDao measurements = MeasurementDao(_db);
+  late final ProductDao products = ProductDao(_db);
+  late final FoodEntryDao entries = FoodEntryDao(_db);
+  late final HealthDao health = HealthDao(_db);
+  late final WorkoutDao workouts = WorkoutDao(_db);
+  late final SettingsDao settings = SettingsDao(_db);
+  late final ScheduleDao schedule = ScheduleDao(_db);
+  late final ChatDao chat = ChatDao(_db);
+
+  String get path => _db.path;
+
+  Database get raw => _db;
+
+  /// Открывает базу. [path] и [factory] нужны только для тестов и импорта.
+  static Future<AppDatabase> open({
+    String? path,
+    DatabaseFactory? factory,
+  }) async {
+    final dbFactory = factory ?? databaseFactory;
+    final databasePath =
+        path ?? p.join(await dbFactory.getDatabasesPath(), fileName);
+
+    final db = await dbFactory.openDatabase(
+      databasePath,
+      options: OpenDatabaseOptions(
+        version: schemaVersion,
+        onConfigure: _onConfigure,
+        onCreate: (db, version) => _migrate(db, 1, version),
+        onUpgrade: (db, oldVersion, newVersion) =>
+            _migrate(db, oldVersion + 1, newVersion),
+        onDowngrade: (db, oldVersion, newVersion) async {
+          throw StateError(
+            'Откат схемы с $oldVersion до $newVersion не поддерживается. '
+            'Восстановите базу из JSON-бэкапа.',
+          );
+        },
+      ),
+    );
+
+    return AppDatabase._(db);
+  }
+
+  static Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+
+  static Future<void> _migrate(
+    DatabaseExecutor db,
+    int fromVersion,
+    int toVersion,
+  ) async {
+    for (var version = fromVersion; version <= toVersion; version++) {
+      final step = _migrations[version];
+      if (step == null) {
+        throw StateError('Нет миграции для версии схемы $version');
+      }
+      await step(db);
+    }
+  }
+
+  /// Общая транзакция для операций, затрагивающих несколько таблиц
+  /// (например, импорт бэкапа).
+  Future<T> transaction<T>(
+    Future<T> Function(Transaction txn) action, {
+    bool exclusive = false,
+  }) => _db.transaction(action, exclusive: exclusive);
+
+  Future<DatabaseStats> stats() async {
+    final productCount = await _count(Tables.foodProducts);
+    final entryCount = await _count(Tables.foodEntries);
+    final measurementCount = await _count(Tables.measurements);
+    final healthDayCount = await _count(Tables.healthDays);
+    final workoutCount = await _count(Tables.workoutSessions);
+
+    var sizeBytes = 0;
+    final file = File(_db.path);
+    if (await file.exists()) {
+      sizeBytes = await file.length();
+    }
+
+    return DatabaseStats(
+      path: _db.path,
+      schemaVersion: schemaVersion,
+      sizeBytes: sizeBytes,
+      productCount: productCount,
+      entryCount: entryCount,
+      measurementCount: measurementCount,
+      healthDayCount: healthDayCount,
+      workoutCount: workoutCount,
+    );
+  }
+
+  Future<int> _count(String table) async {
+    final result = await _db.rawQuery('SELECT COUNT(*) FROM $table');
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<void> close() => _db.close();
+}

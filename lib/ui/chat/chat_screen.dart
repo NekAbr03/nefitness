@@ -1,0 +1,461 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/models/chat_message.dart';
+import '../../providers/chat_providers.dart';
+import '../../providers/settings_providers.dart';
+import '../../providers/shell_providers.dart';
+import '../common/format.dart';
+
+/// Чат с ИИ-тренером. История и контекст остаются на устройстве.
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key});
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final TextEditingController _input = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+
+  static const List<String> _quickPrompts = [
+    'Адаптируй тренировку под сегодняшний сон',
+    'Разбери мой прогресс за неделю',
+    'Составь план на выходные',
+    'Что съесть, чтобы добрать белок?',
+  ];
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _send([String? preset]) async {
+    final text = (preset ?? _input.text).trim();
+    if (text.isEmpty) return;
+    _input.clear();
+    FocusScope.of(context).unfocus();
+    await ref.read(chatControllerProvider.notifier).send(text);
+    _scrollToBottom();
+  }
+
+  Future<void> _retry() async {
+    await ref.read(chatControllerProvider.notifier).retry();
+    _scrollToBottom();
+  }
+
+  Future<void> _clear() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Очистить контекст?'),
+        content: const Text(
+          'История переписки удалится из локальной базы. Настройки и данные '
+          'о теле останутся.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Очистить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(chatControllerProvider.notifier).clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chat = ref.watch(chatControllerProvider);
+    final apiKey = ref.watch(apiKeyControllerProvider);
+    final settings = ref.watch(settingsControllerProvider);
+    final theme = Theme.of(context);
+
+    final key = apiKey.asData?.value;
+    final providerReady =
+        key != null &&
+        key.isNotEmpty &&
+        (settings.asData?.value.isProviderConfigured ?? false);
+
+    ref.listen(chatControllerProvider, (previous, next) {
+      final previousLength = previous?.asData?.value.messages.length ?? 0;
+      final nextState = next.asData?.value;
+      final nextLength = nextState?.messages.length ?? 0;
+      if (nextLength != previousLength || (nextState?.sending ?? false)) {
+        _scrollToBottom();
+      }
+    });
+
+    final state = chat.asData?.value;
+    final messages = state?.messages ?? const <ChatMessage>[];
+    final sending = state?.sending ?? false;
+
+    // Плавающая навигация перекрывает низ экрана (extendBody), поэтому
+    // нижний блок поднимаем на её высоту. При открытой клавиатуре навигация
+    // уже перекрыта — отступаем только на клавиатуру.
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = keyboardInset > 0
+        ? keyboardInset + 8
+        : 96 + MediaQuery.paddingOf(context).bottom + 8;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Тренер'),
+        actions: [
+          IconButton(
+            tooltip: 'Очистить контекст',
+            onPressed: messages.isEmpty ? null : _clear,
+            icon: const Icon(Icons.delete_sweep_outlined),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: chat.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('Не удалось открыть чат: $error'),
+                ),
+              ),
+              data: (value) => ListView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                children: [
+                  if (value.messages.isEmpty)
+                    _IntroCard(onPromptTap: _send)
+                  else
+                    for (final message in value.messages)
+                      _Bubble(message: message),
+                  if (value.sending) const _TypingBubble(),
+                  if (value.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _ErrorBanner(
+                        message: value.error!,
+                        onRetry: sending ? null : _retry,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          ),
+          if (!providerReady)
+            _SetupBanner(
+              onOpenSettings: () =>
+                  ref.read(selectedTabProvider.notifier).select(2),
+            ),
+          Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _quickPrompts.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) => ActionChip(
+                      label: Text(_quickPrompts[index]),
+                      onPressed: sending
+                          ? null
+                          : () => _send(_quickPrompts[index]),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _input,
+                          minLines: 1,
+                          maxLines: 4,
+                          textCapitalization: TextCapitalization.sentences,
+                          onSubmitted: (_) => _send(),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Спросите про тренировку, сон или питание',
+                            filled: true,
+                            fillColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        tooltip: 'Отправить',
+                        onPressed: sending ? null : _send,
+                        icon: sending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.arrow_upward),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message});
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isUser = message.isUser;
+
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.85,
+        ),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: isUser ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isUser ? 18 : 4),
+            bottomRight: Radius.circular(isUser ? 4 : 18),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              message.content,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: isUser ? scheme.onPrimaryContainer : scheme.onSurface,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              formatClock(message.createdAt),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color:
+                    (isUser
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant)
+                        .withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Тренер думает…'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IntroCard extends StatelessWidget {
+  const _IntroCard({required this.onPromptTap});
+
+  final ValueChanged<String> onPromptTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.psychology_outlined,
+              color: theme.colorScheme.primary,
+              size: 30,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Тренер видит ваш контекст',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Перед ответом приложение подкладывает в промпт вес и состав тела, '
+              'сон за 3 дня, график смен, КБЖУ и средний дефицит за неделю, '
+              'последние тренировки. Всё это остаётся на телефоне — в сеть '
+              'уходит только сам запрос к выбранному провайдеру.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SetupBanner extends StatelessWidget {
+  const _SetupBanner({required this.onOpenSettings});
+
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.key_outlined,
+            color: theme.colorScheme.onTertiaryContainer,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Добавьте API-ключ и модель, чтобы тренер отвечал.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onTertiaryContainer,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onOpenSettings, child: const Text('Настроить')),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 18, color: scheme.onErrorContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: scheme.onErrorContainer,
+                fontSize: 13,
+                height: 1.3,
+              ),
+            ),
+          ),
+          if (onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onErrorContainer,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 36),
+              ),
+              child: const Text('Повторить'),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,133 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/models/chat_message.dart';
+import '../data/models/enums.dart';
+import '../data/services/ai_food_parser.dart';
+import '../data/services/coach_context.dart';
+import 'app_providers.dart';
+import 'dashboard_providers.dart';
+import 'food_providers.dart';
+import 'settings_providers.dart';
+
+/// Состояние чата: история, индикатор отправки и последняя ошибка.
+class ChatState {
+  const ChatState({required this.messages, this.sending = false, this.error});
+
+  final List<ChatMessage> messages;
+  final bool sending;
+  final String? error;
+
+  ChatState copyWith({
+    List<ChatMessage>? messages,
+    bool? sending,
+    String? error,
+    bool clearError = false,
+  }) {
+    return ChatState(
+      messages: messages ?? this.messages,
+      sending: sending ?? this.sending,
+      error: clearError ? null : error ?? this.error,
+    );
+  }
+}
+
+final chatControllerProvider = AsyncNotifierProvider<ChatController, ChatState>(
+  ChatController.new,
+);
+
+class ChatController extends AsyncNotifier<ChatState> {
+  @override
+  Future<ChatState> build() async {
+    final messages = await ref.watch(appDatabaseProvider).chat.recent();
+    return ChatState(messages: messages);
+  }
+
+  Future<void> send(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+
+    final current = state.asData?.value;
+    if (current == null || current.sending) return;
+
+    final userMessage = await ref
+        .read(appDatabaseProvider)
+        .chat
+        .insert(
+          ChatMessage(
+            role: ChatRole.user,
+            content: trimmed,
+            createdAt: DateTime.now(),
+          ),
+        );
+
+    final withUser = [...current.messages, userMessage];
+    state = AsyncData(ChatState(messages: withUser, sending: true));
+    await _request(withUser);
+  }
+
+  /// Повторяет последний запрос без дублирования сообщения пользователя.
+  Future<void> retry() async {
+    final current = state.asData?.value;
+    if (current == null || current.sending || current.error == null) return;
+    state = AsyncData(ChatState(messages: current.messages, sending: true));
+    await _request(current.messages);
+  }
+
+  Future<void> _request(List<ChatMessage> history) async {
+    final database = ref.read(appDatabaseProvider);
+
+    try {
+      final settings = await ref.read(settingsControllerProvider.future);
+      final apiKey = await ref.read(apiKeyControllerProvider.future);
+
+      if (!settings.isProviderConfigured) {
+        throw AiParserException('Заполните Base URL и Model ID в настройках.');
+      }
+      if (apiKey == null || apiKey.isEmpty) {
+        throw AiParserException('Добавьте API-ключ в настройках.');
+      }
+
+      // Свежие шаги/сон за сегодня перед сборкой контекста.
+      try {
+        await ref.read(healthSyncProvider.future);
+      } catch (_) {
+        // Нет Health Connect — контекст соберётся из того, что уже есть.
+      }
+
+      final context = await CoachContextBuilder(database).build();
+      final trimmedHistory = history.length > 12
+          ? history.sublist(history.length - 12)
+          : history;
+
+      final reply = await ref
+          .read(aiFoodParserProvider)
+          .chat(
+            settings: settings,
+            apiKey: apiKey,
+            context: context,
+            history: trimmedHistory,
+          );
+
+      final assistant = await database.chat.insert(
+        ChatMessage(
+          role: ChatRole.assistant,
+          content: reply,
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      state = AsyncData(ChatState(messages: [...history, assistant]));
+    } on AiParserException catch (error) {
+      state = AsyncData(ChatState(messages: history, error: error.message));
+    } catch (error) {
+      state = AsyncData(
+        ChatState(messages: history, error: 'Не удалось ответить: $error'),
+      );
+    }
+  }
+
+  Future<void> clear() async {
+    await ref.read(appDatabaseProvider).chat.clear();
+    state = const AsyncData(ChatState(messages: []));
+  }
+}

@@ -1,0 +1,170 @@
+/// Пол пользователя: нужен для формулы BMR Миффлина — Сан Жеора.
+enum Sex {
+  male('male', 'Мужской'),
+  female('female', 'Женский');
+
+  const Sex(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static Sex fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return Sex.male;
+  }
+}
+
+/// Приём пищи внутри дня. [order] задаёт порядок вывода в дневнике.
+enum MealType {
+  breakfast('breakfast', 'Завтрак', 0),
+  lunch('lunch', 'Обед', 1),
+  dinner('dinner', 'Ужин', 2),
+  snack('snack', 'Перекус', 3);
+
+  const MealType(this.code, this.label, this.order);
+
+  final String code;
+  final String label;
+  final int order;
+
+  static MealType fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return MealType.snack;
+  }
+}
+
+/// Откуда взялась запись о еде.
+enum FoodSource {
+  manual('manual', 'Вручную'),
+  ai('ai', 'AI-распознавание'),
+  barcode('barcode', 'Штрихкод'),
+  favorite('favorite', 'Из избранного'),
+  imported('imported', 'Импорт');
+
+  const FoodSource(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static FoodSource fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return FoodSource.manual;
+  }
+}
+
+/// Источник замера тела.
+enum MeasurementSource {
+  manual('manual', 'Вручную'),
+  smartScale('smart_scale', 'Умные весы'),
+  screenshot('screenshot', 'Скриншот весов'),
+  healthConnect('health_connect', 'Health Connect'),
+  imported('imported', 'Импорт');
+
+  const MeasurementSource(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static MeasurementSource fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return MeasurementSource.manual;
+  }
+}
+
+/// Пресет OpenAI-совместимого провайдера.
+enum AiProviderPreset {
+  openrouter('openrouter', 'OpenRouter'),
+  groq('groq', 'Groq'),
+  custom('custom', 'Custom / прокси');
+
+  const AiProviderPreset(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static AiProviderPreset fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return AiProviderPreset.openrouter;
+  }
+}
+
+/// Тема оформления, выбранная пользователем.
+enum AppThemePreference {
+  system('system', 'Системная'),
+  light('light', 'Светлая'),
+  dark('dark', 'Тёмная');
+
+  const AppThemePreference(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static AppThemePreference fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return AppThemePreference.system;
+  }
+}
+
+/// Тип дня в рабочем графике.
+enum WorkDayType {
+  shift('shift', 'Смена'),
+  dayOff('day_off', 'Выходной');
+
+  const WorkDayType(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static WorkDayType fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return WorkDayType.shift;
+  }
+}
+
+/// Роль сообщения в чате с ИИ-тренером.
+enum ChatRole {
+  user('user'),
+  assistant('assistant');
+
+  const ChatRole(this.code);
+
+  final String code;
+
+  static ChatRole fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return ChatRole.assistant;
+  }
+}
+
+/// Тип упражнения в домашней программе: повторы или удержание по времени.
+enum ExerciseKind {
+  reps('reps'),
+  hold('hold');
+
+  const ExerciseKind(this.code);
+
+  final String code;
+
+  static ExerciseKind fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return ExerciseKind.reps;
+  }
+}

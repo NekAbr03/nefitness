@@ -1,0 +1,37 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../models/chat_message.dart';
+import '../tables.dart';
+
+/// История локального чата с ИИ-тренером.
+class ChatDao {
+  ChatDao(this._db);
+
+  final Database _db;
+
+  Future<ChatMessage> insert(ChatMessage message) async {
+    final id = await _db.insert(Tables.chatMessages, message.toMap());
+    return message.copyWith(id: id);
+  }
+
+  /// Последние [limit] сообщений в хронологическом порядке.
+  Future<List<ChatMessage>> recent({int limit = 120}) async {
+    final rows = await _db.query(
+      Tables.chatMessages,
+      orderBy: 'created_at DESC, id DESC',
+      limit: limit,
+    );
+    return rows.reversed.map(ChatMessage.fromMap).toList(growable: false);
+  }
+
+  Future<void> clear() async {
+    await _db.delete(Tables.chatMessages);
+  }
+
+  Future<int> count() async {
+    final result = await _db.rawQuery(
+      'SELECT COUNT(*) FROM ${Tables.chatMessages}',
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+}

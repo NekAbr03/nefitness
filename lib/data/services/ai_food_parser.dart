@@ -1,0 +1,865 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../models/app_settings.dart';
+import '../models/enums.dart';
+import '../models/food_product.dart';
+import '../models/nutrition_facts.dart';
+import '../models/chat_message.dart';
+import '../models/parsed_meal.dart';
+import '../models/parsed_schedule.dart';
+import '../models/scale_reading.dart';
+
+/// Ошибка обращения к AI-провайдеру с человекочитаемым текстом.
+class AiParserException implements Exception {
+  AiParserException(
+    this.message, {
+    this.statusCode,
+    this.visionLikelyUnsupported = false,
+  });
+
+  final String message;
+  final int? statusCode;
+
+  /// true, если провайдер явно отверг изображение (модель текстовая).
+  final bool visionLikelyUnsupported;
+
+  @override
+  String toString() => message;
+}
+
+/// Универсальный клиент `/chat/completions` для OpenRouter, Groq и своих
+/// прокси. Ключ приходит из secure storage, Base URL и модели — из настроек.
+class AiFoodParser {
+  AiFoodParser({http.Client? client, List<Duration>? retryDelays})
+    : _client = client ?? http.Client(),
+      _retryDelays =
+          retryDelays ?? const [Duration(seconds: 2), Duration(seconds: 5)];
+
+  final http.Client _client;
+
+  /// Паузы перед повтором при 429/5xx. В тестах подменяются нулями.
+  final List<Duration> _retryDelays;
+
+  static const Duration _timeout = Duration(seconds: 70);
+
+  /// Распознаёт еду по тексту и/или фото.
+  Future<ParsedMeal> parse({
+    required AppSettings settings,
+    required String apiKey,
+    required MealType mealType,
+    String? text,
+    Uint8List? imageBytes,
+  }) async {
+    final trimmedText = text?.trim();
+    if ((trimmedText == null || trimmedText.isEmpty) && imageBytes == null) {
+      throw AiParserException('Добавьте описание или фото блюда.');
+    }
+
+    final model = imageBytes != null
+        ? (settings.visionModelId.trim().isEmpty
+              ? settings.textModelId
+              : settings.visionModelId)
+        : settings.textModelId;
+
+    if (model.trim().isEmpty) {
+      throw AiParserException('В настройках не указана модель.');
+    }
+
+    final userContent = <Map<String, dynamic>>[
+      if (trimmedText != null && trimmedText.isNotEmpty)
+        {'type': 'text', 'text': trimmedText},
+      if (imageBytes != null)
+        {
+          'type': 'image_url',
+          'image_url': {
+            'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+          },
+        },
+    ];
+
+    final payload = <String, dynamic>{
+      'model': model.trim(),
+      'temperature': 0.2,
+      'max_tokens': 1500,
+      'response_format': {'type': 'json_object'},
+      'messages': [
+        {'role': 'system', 'content': _systemPrompt(mealType)},
+        {'role': 'user', 'content': userContent},
+      ],
+    };
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: payload,
+    );
+
+    return _parseAnswer(reply.content);
+  }
+
+  /// Минимальный запрос для кнопки «Проверить связь» в настройках.
+  Future<String> testConnection({
+    required AppSettings settings,
+    required String apiKey,
+  }) async {
+    if (settings.textModelId.trim().isEmpty) {
+      throw AiParserException('Укажите Model ID для текста.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': settings.textModelId.trim(),
+        'temperature': 0,
+        'max_tokens': 256,
+        'messages': [
+          {'role': 'user', 'content': 'Ответь одним коротким словом: работает'},
+        ],
+      },
+    );
+
+    final text = reply.content.trim();
+    if (text.isEmpty) {
+      throw AiParserException(
+        'Модель ${reply.model} ответила без текста '
+        '(finish_reason: ${reply.finishReason ?? 'нет'}). '
+        'Это бывает у reasoning-моделей с маленьким лимитом токенов или при '
+        'неверном Model ID.',
+      );
+    }
+    return text.length > 120 ? '${text.substring(0, 120)}…' : text;
+  }
+
+  /// Разбирает скриншот весов (Xiaomi Home и похожие приложения).
+  Future<ScaleReading> parseScaleScreenshot({
+    required AppSettings settings,
+    required String apiKey,
+    required Uint8List imageBytes,
+  }) async {
+    final model = settings.visionModelId.trim().isEmpty
+        ? settings.textModelId.trim()
+        : settings.visionModelId.trim();
+    if (model.isEmpty) {
+      throw AiParserException('В настройках не указана модель для фото.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': model,
+        'temperature': 0,
+        'max_tokens': 700,
+        'response_format': {'type': 'json_object'},
+        'messages': [
+          {'role': 'system', 'content': _scalePrompt},
+          {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'text',
+                'text': 'Извлеки данные о теле с этого скриншота весов.',
+              },
+              {
+                'type': 'image_url',
+                'image_url': {
+                  'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    return _parseScaleAnswer(reply.content);
+  }
+
+  ScaleReading _parseScaleAnswer(String raw) {
+    final jsonText = _extractJson(raw);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonText);
+    } catch (_) {
+      throw AiParserException('Модель вернула не JSON со скриншота.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Неожиданная структура ответа со скриншота.');
+    }
+
+    final weight = _toDouble(decoded['weight_kg']);
+    if (weight == null || weight < 20 || weight > 350) {
+      throw AiParserException(
+        'Не удалось найти вес на скриншоте. Снимите экран с крупным числом '
+        'веса в килограммах.',
+      );
+    }
+
+    return ScaleReading(
+      weightKg: weight,
+      bodyFatPct: _bounded(decoded['body_fat_pct'], 1, 70),
+      muscleMassKg: _bounded(decoded['muscle_mass_kg'], 5, 150),
+      bmrKcal: _bounded(decoded['bmr_kcal'], 600, 5000),
+      visceralFat: _bounded(decoded['visceral_fat'], 1, 60),
+      bodyWaterPct: _bounded(decoded['body_water_pct'], 10, 80),
+      note: decoded['note'] is String
+          ? (decoded['note'] as String).trim()
+          : null,
+    );
+  }
+
+  double? _bounded(Object? value, double min, double max) {
+    final parsed = _toDouble(value);
+    if (parsed == null || parsed < min || parsed > max) return null;
+    return parsed;
+  }
+
+  Future<_ChatReply> _postChat({
+    required AppSettings settings,
+    required String apiKey,
+    required Map<String, dynamic> payload,
+    bool allowFormatFallback = true,
+  }) async {
+    if (!settings.isProviderConfigured) {
+      throw AiParserException('Заполните Base URL и Model ID в настройках.');
+    }
+    if (apiKey.trim().isEmpty) {
+      throw AiParserException('Не указан API-ключ.');
+    }
+
+    late http.Response response;
+    late String body;
+
+    // 429 и 5xx у бесплатных моделей часто транзиентные: до двух повторов
+    // с паузой (или столько, сколько просит Retry-After).
+    for (var attempt = 0; ; attempt++) {
+      try {
+        response = await _client
+            .post(
+              settings.chatCompletionsUri,
+              headers: {
+                'Authorization': 'Bearer ${apiKey.trim()}',
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Title': 'neFitness',
+              },
+              body: jsonEncode(payload),
+            )
+            .timeout(_timeout);
+      } catch (error) {
+        final detail = error.toString();
+        final short = detail.length > 140
+            ? '${detail.substring(0, 140)}…'
+            : detail;
+        throw AiParserException(
+          'Не удалось связаться с провайдером ($short). '
+          'Проверьте интернет, VPN или Base URL.',
+        );
+      }
+
+      body = utf8.decode(response.bodyBytes, allowMalformed: true);
+
+      if (!_isRetryableStatus(response.statusCode) ||
+          attempt >= _retryDelays.length) {
+        break;
+      }
+      await Future<void>.delayed(_retryDelay(response, attempt));
+    }
+
+    // Часть моделей не поддерживает response_format: повторяем без него,
+    // JSON всё равно достанем tolerant-парсером.
+    if (allowFormatFallback &&
+        response.statusCode == 400 &&
+        payload.containsKey('response_format') &&
+        body.toLowerCase().contains('response_format')) {
+      final retryPayload = Map<String, dynamic>.of(payload)
+        ..remove('response_format');
+      return _postChat(
+        settings: settings,
+        apiKey: apiKey,
+        payload: retryPayload,
+        allowFormatFallback: false,
+      );
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final hasImage = _payloadHasImage(payload);
+      throw AiParserException(
+        _errorMessage(body, response.statusCode),
+        statusCode: response.statusCode,
+        visionLikelyUnsupported:
+            hasImage && _looksLikeVisionRejection(body, response.statusCode),
+      );
+    }
+
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Провайдер вернул неожиданный ответ.');
+    }
+
+    final choices = decoded['choices'];
+    if (choices is! List || choices.isEmpty) {
+      throw AiParserException('В ответе нет choices.');
+    }
+
+    final first = choices.first;
+    final message = first is Map<String, dynamic> ? first['message'] : null;
+    final finishReason = first is Map<String, dynamic>
+        ? first['finish_reason']?.toString()
+        : null;
+    final servedModel = decoded['model']?.toString();
+
+    var content = _contentToText(message);
+    if (content.trim().isEmpty && message is Map<String, dynamic>) {
+      // Некоторые reasoning-модели кладут текст сюда.
+      content = _contentToText({
+        'content': message['reasoning_content'] ?? message['reasoning'],
+      });
+    }
+    if (content.trim().isEmpty && message is Map<String, dynamic>) {
+      content = _contentToText({'content': message['refusal']});
+    }
+
+    return _ChatReply(
+      content: content,
+      finishReason: finishReason,
+      model: servedModel ?? payload['model']?.toString() ?? 'модель',
+    );
+  }
+
+  String _contentToText(Object? message) {
+    if (message is! Map) return '';
+    final content = message['content'];
+    if (content is String) return content;
+    if (content is List) {
+      final buffer = StringBuffer();
+      for (final part in content) {
+        if (part is Map && part['text'] is String) {
+          buffer.write(part['text']);
+        }
+      }
+      return buffer.toString();
+    }
+    return '';
+  }
+
+  /// Извлекает даты смен и выходных со скриншота графика.
+  Future<ParsedSchedule> parseScheduleScreenshot({
+    required AppSettings settings,
+    required String apiKey,
+    required Uint8List imageBytes,
+    String? employeeName,
+    bool emptyIsDayOff = false,
+  }) async {
+    final model = settings.visionModelId.trim().isEmpty
+        ? settings.textModelId.trim()
+        : settings.visionModelId.trim();
+    if (model.isEmpty) {
+      throw AiParserException('В настройках не указана модель для фото.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': model,
+        'temperature': 0,
+        'max_tokens': 1200,
+        'response_format': {'type': 'json_object'},
+        'messages': [
+          {
+            'role': 'system',
+            'content': _schedulePrompt(
+              DateTime.now(),
+              employeeName,
+              emptyIsDayOff,
+            ),
+          },
+          {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'text',
+                'text': 'Извлеки рабочие смены и выходные с этого скриншота.',
+              },
+              {
+                'type': 'image_url',
+                'image_url': {
+                  'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    return _parseScheduleAnswer(reply.content);
+  }
+
+  ParsedSchedule _parseScheduleAnswer(String raw) {
+    final jsonText = _extractJson(raw);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonText);
+    } catch (_) {
+      throw AiParserException('Модель вернула не JSON с графиком.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Неожиданная структура ответа с графиком.');
+    }
+
+    final shifts = _dates(decoded['shifts']);
+    final daysOff = _dates(
+      decoded['days_off'],
+    ).where((date) => !shifts.contains(date)).toList(growable: false);
+
+    if (shifts.isEmpty && daysOff.isEmpty) {
+      throw AiParserException(
+        'На скриншоте не нашлось дат. Снимите экран с календарём графика '
+        'целиком и повторите.',
+      );
+    }
+
+    return ParsedSchedule(
+      shifts: shifts,
+      daysOff: daysOff,
+      note: decoded['note'] is String
+          ? (decoded['note'] as String).trim()
+          : null,
+    );
+  }
+
+  List<String> _dates(Object? value) {
+    if (value is! List) return const [];
+    final result = <String>[];
+    for (final item in value) {
+      if (item is! String) continue;
+      final trimmed = item.trim();
+      final parsed = DateTime.tryParse(trimmed);
+      if (parsed == null) continue;
+      final normalized =
+          '${parsed.year.toString().padLeft(4, '0')}-'
+          '${parsed.month.toString().padLeft(2, '0')}-'
+          '${parsed.day.toString().padLeft(2, '0')}';
+      if (!result.contains(normalized)) result.add(normalized);
+      if (result.length >= 120) break;
+    }
+    return result;
+  }
+
+  /// Обычный диалог с тренером: контекст уже собран приложением.
+  Future<String> chat({
+    required AppSettings settings,
+    required String apiKey,
+    required String context,
+    required List<ChatMessage> history,
+  }) async {
+    if (settings.textModelId.trim().isEmpty) {
+      throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': settings.textModelId.trim(),
+        'temperature': 0.5,
+        'max_tokens': 1400,
+        'messages': [
+          {'role': 'system', 'content': _chatSystemPrompt(context)},
+          for (final message in history)
+            {'role': message.role.code, 'content': message.content},
+        ],
+      },
+    );
+
+    final text = reply.content.trim();
+    if (text.isEmpty) {
+      throw AiParserException(
+        'Модель ${reply.model} вернула пустой ответ '
+        '(finish_reason: ${reply.finishReason ?? 'нет'}). '
+        'Попробуйте другую модель в настройках.',
+      );
+    }
+    return text;
+  }
+
+  String _chatSystemPrompt(String context) =>
+      '''
+Ты — персональный тренер и нутрициолог приложения neFitness.
+Отвечай по-русски, кратко и по делу. Не ставь медицинских диагнозов.
+Опирайся ТОЛЬКО на контекст ниже; если данных не хватает — прямо скажи, чего.
+Учитывай сон, рабочий график (смены/выходные) и бережное отношение к колену:
+без прыжков, глубоких приседаний и ударной нагрузки.
+Давай конкретные цифры и 2–5 коротких пунктов.
+
+КОНТЕКСТ ПОЛЬЗОВАТЕЛЯ:
+$context
+''';
+
+  String _schedulePrompt(
+    DateTime today,
+    String? employeeName,
+    bool emptyIsDayOff,
+  ) {
+    final iso =
+        '${today.year}-'
+        '${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    final employee = (employeeName == null || employeeName.trim().isEmpty)
+        ? 'не указан'
+        : employeeName.trim();
+
+    return '''
+Ты разбираешь скриншот таблицы рабочего графика (Excel/Google Sheets или
+мессенджер). Сегодня: $iso. Нужный сотрудник: $employee.
+
+Как устроена такая таблица:
+- столбцы — дни месяца: 1.11, 2.11, … 30.11; над числами может быть строка
+  с днями недели;
+- строки сгруппированы по сотрудникам; у каждого несколько строк:
+  «С» (смена), «ДО» (день отдыха), «Смена»;
+- верхние строки «С / ДО / Смена» без имени — суммарные счётчики по всей
+  команде. Их НЕЛЬЗЯ приписывать сотруднику;
+- числа в ячейках (11, 7, 18) — часы смены;
+- «в» / «В» — выходной, «от» / «ОТ» — отпуск;
+- пустая ячейка — ${emptyIsDayOff ? 'выходной (пользователь подтвердил)' : 'нет данных (не добавляй день)'}.
+
+Правила:
+1. Разбирай ТОЛЬКО блок строк нужного сотрудника (ищи его имя в левой колонке).
+2. Число в ячейке → дата в shifts. «в»/«от» → дата в days_off.
+3. ${emptyIsDayOff ? 'Пустые ячейки строки сотрудника добавляй в days_off.' : 'Пустые ячейки игнорируй.'}
+   Верхние счётчики игнорируй всегда.
+4. Год бери из заголовка таблицы; если не указан — $iso.
+5. Если сотрудник «не указан», а в таблице несколько людей — верни пустые
+   массивы и note «Укажите сотрудника из таблицы».
+6. Если сотрудник не найден — пустые массивы и note с этим.
+7. Не выдумывай даты, которых нет в строке сотрудника.
+
+Верни РОВНО один JSON-объект без markdown:
+{"shifts": ["2026-11-01"], "days_off": ["2026-11-04"], "note": "кратко"}
+''';
+  }
+
+  bool _isRetryableStatus(int statusCode) =>
+      statusCode == 429 ||
+      statusCode == 500 ||
+      statusCode == 502 ||
+      statusCode == 503 ||
+      statusCode == 504;
+
+  Duration _retryDelay(http.Response response, int attempt) {
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+    if (seconds != null && seconds > 0) {
+      return Duration(seconds: seconds.clamp(1, 15));
+    }
+    return _retryDelays[attempt];
+  }
+
+  bool _payloadHasImage(Map<String, dynamic> payload) {
+    final messages = payload['messages'];
+    if (messages is! List) return false;
+    for (final message in messages) {
+      if (message is! Map) continue;
+      final content = message['content'];
+      if (content is! List) continue;
+      for (final part in content) {
+        if (part is Map && part['type'] == 'image_url') return true;
+      }
+    }
+    return false;
+  }
+
+  /// OpenRouter отвечает 404/400 «No endpoints found that support image input»,
+  /// Groq и кастомные прокси — похожими формулировками про image/vision.
+  bool _looksLikeVisionRejection(String body, int statusCode) {
+    final lower = body.toLowerCase();
+    const markers = [
+      'image input',
+      'image_url',
+      'vision',
+      'multimodal',
+      'modality',
+      'does not support image',
+      'unsupported image',
+      'not support images',
+    ];
+    if (markers.any(lower.contains)) return true;
+    // Некоторые прокси отвечают просто 400/422 на запрос с картинкой.
+    return statusCode == 422;
+  }
+
+  /// Проверка, что выбранная модель реально принимает изображения.
+  ///
+  /// Отправляет крошечный PNG: если провайдер отвергает картинку, вернётся
+  /// [AiParserException] с `visionLikelyUnsupported = true`.
+  Future<String> testVision({
+    required AppSettings settings,
+    required String apiKey,
+  }) async {
+    final model = settings.visionModelId.trim();
+    if (model.isEmpty) {
+      throw AiParserException('Укажите Model ID для фото в настройках.');
+    }
+
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: {
+        'model': model,
+        'temperature': 0,
+        'max_tokens': 32,
+        'messages': [
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': 'Ответь одним словом: видно?'},
+              {
+                'type': 'image_url',
+                'image_url': {'url': 'data:image/png;base64,$_tinyPng'},
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    final text = reply.content.trim();
+    return text.isEmpty ? 'Модель приняла фото, но ответила без текста' : text;
+  }
+
+  /// 1×1 прозрачный PNG — минимальный валидный образ для проверки vision.
+  static const String _tinyPng =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  String _errorMessage(String body, int statusCode) {
+    if (statusCode == 429) {
+      return 'Провайдер ограничил частоту запросов (429). У бесплатных моделей '
+          'OpenRouter лимит около 50 запросов в сутки и общий лимит в минуту. '
+          'Подождите минуту, смените модель или добавьте кредиты. '
+          '${_providerDetail(body)}';
+    }
+    if (statusCode == 402) {
+      return 'Провайдер просит оплату (402): закончились кредиты или модель '
+          'стала платной. ${_providerDetail(body)}';
+    }
+    if (statusCode == 401 || statusCode == 403) {
+      return 'Ключ не принят ($statusCode). Проверьте API Key и Base URL — '
+          'ключ Groq не подойдёт к OpenRouter и наоборот. '
+          '${_providerDetail(body)}';
+    }
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map && error['message'] is String) {
+          return 'Ошибка $statusCode: ${error['message']}';
+        }
+        if (error is String) return 'Ошибка $statusCode: $error';
+        if (decoded['message'] is String) {
+          return 'Ошибка $statusCode: ${decoded['message']}';
+        }
+      }
+    } catch (_) {
+      // Тело не JSON — покажем начало как есть.
+    }
+    final snippet = body.trim();
+    final short = snippet.length > 180
+        ? '${snippet.substring(0, 180)}…'
+        : snippet;
+    return short.isEmpty
+        ? 'Провайдер вернул HTTP $statusCode.'
+        : 'HTTP $statusCode: $short';
+  }
+
+  String _providerDetail(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map && error['message'] is String) {
+          return 'Провайдер: ${error['message']}.';
+        }
+        if (decoded['message'] is String) {
+          return 'Провайдер: ${decoded['message']}.';
+        }
+      }
+    } catch (_) {
+      // Тело не JSON — деталей нет.
+    }
+    return '';
+  }
+
+  ParsedMeal _parseAnswer(String raw) {
+    final jsonText = _extractJson(raw);
+    if (jsonText.trim().isEmpty) {
+      throw AiParserException(
+        'Модель вернула пустой ответ. Проверьте Model ID и лимит токенов — '
+        'некоторым reasoning-моделям нужно больше max_tokens.',
+      );
+    }
+
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonText);
+    } catch (_) {
+      throw AiParserException('Не удалось разобрать JSON от модели.');
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      throw AiParserException('Неожиданная структура ответа.');
+    }
+
+    final rawItems = decoded['items'];
+    final items = <ParsedFoodItem>[];
+    if (rawItems is List) {
+      for (final rawItem in rawItems) {
+        if (rawItem is! Map) continue;
+        final item = _itemFromMap(rawItem.cast<String, dynamic>());
+        if (item != null) items.add(item);
+      }
+    }
+
+    final advice = decoded['advice'] is String
+        ? (decoded['advice'] as String).trim()
+        : null;
+
+    if (items.isEmpty) {
+      throw AiParserException(
+        advice == null || advice.isEmpty
+            ? 'Не удалось распознать блюда. Опишите состав точнее.'
+            : advice,
+      );
+    }
+
+    return ParsedMeal(items: items, advice: advice);
+  }
+
+  ParsedFoodItem? _itemFromMap(Map<String, dynamic> map) {
+    final name = (map['name'] as String?)?.trim();
+    final grams = _toDouble(map['grams']);
+    if (name == null || name.isEmpty) return null;
+
+    final protein = _toDouble(map['protein_g']) ?? 0;
+    final fat = _toDouble(map['fat_g']) ?? 0;
+    final carbs = _toDouble(map['carbs_g']) ?? 0;
+    final fiber = _toDouble(map['fiber_g']) ?? 0;
+    var kcal = _toDouble(map['kcal']) ?? 0;
+
+    if (kcal <= 0 && (protein > 0 || fat > 0 || carbs > 0)) {
+      kcal = protein * 4 + fat * 9 + carbs * 4;
+    }
+
+    final portion = (grams == null || grams <= 0)
+        ? FoodProduct.defaultPortionGrams
+        : grams.clamp(1, 5000).toDouble();
+
+    if (kcal <= 0) {
+      // Без калорий позиция бессмысленна — пропускаем.
+      return null;
+    }
+
+    return ParsedFoodItem(
+      name: name,
+      grams: portion,
+      facts: NutritionFacts(
+        kcal: kcal,
+        proteinG: protein,
+        fatG: fat,
+        carbsG: carbs,
+        fiberG: fiber,
+      ),
+    );
+  }
+
+  String _extractJson(String raw) {
+    final cleaned = raw.trim();
+    final firstBrace = cleaned.indexOf('{');
+    final lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace == -1 || lastBrace <= firstBrace) return cleaned;
+    return cleaned.substring(firstBrace, lastBrace + 1);
+  }
+
+  double? _toDouble(Object? value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final normalized = value.replaceAll(',', '.').trim();
+      return double.tryParse(normalized);
+    }
+    return null;
+  }
+
+  String _systemPrompt(MealType mealType) =>
+      '''
+Ты — нутрициолог, который превращает описание еды и фото в строгий JSON.
+Приём пищи: ${mealType.label}.
+
+Верни РОВНО один JSON-объект без markdown, без пояснений и без текста вокруг:
+{
+  "items": [
+    {
+      "name": "название блюда на русском, кратко",
+      "grams": 150,
+      "kcal": 250,
+      "protein_g": 20,
+      "fat_g": 10,
+      "carbs_g": 5,
+      "fiber_g": 1
+    }
+  ],
+  "advice": "одно короткое предложение, как сбалансировать остаток дня"
+}
+
+Правила:
+1. КБЖУ указывай для указанной граммовки, а не на 100 г.
+2. Если вес не указан — оцени типичную порцию и укажи её в grams.
+3. Несколько блюд на фото — отдельные позиции.
+4. Числа — только числа, без единиц измерения и без строк.
+5. Не добавляй поля сверх схемы.
+6. Если еду распознать невозможно, верни items: [] и advice с просьбой уточнить.
+''';
+
+  static const String _scalePrompt = '''
+Ты извлекаешь данные о теле со скриншота приложения умных весов
+(Xiaomi Home, Mi Fit, Zepp и похожие).
+
+Верни РОВНО один JSON-объект без markdown и без текста вокруг:
+{
+  "weight_kg": 75.6,
+  "body_fat_pct": 18.9,
+  "muscle_mass_kg": 44.3,
+  "bmr_kcal": 1694,
+  "visceral_fat": 7.0,
+  "body_water_pct": 58.1,
+  "note": "что именно нашёл на экране"
+}
+
+Правила:
+1. weight_kg — крупное текущее значение веса в килограммах. Не путай с BMI,
+   контролем веса и процентами.
+2. body_fat_pct — процент жира (например, 18.9%), а не килограммы жира.
+3. muscle_mass_kg — мышечная масса в килограммах, а не процент.
+4. bmr_kcal — базальный метаболизм в ккал (например, 1694 ккал).
+5. Если значения на экране нет — не добавляй поле или поставь null.
+6. Числа — только числа, без единиц измерения.
+''';
+}
+
+/// Разобранный ответ `/chat/completions` с диагностикой для пустых ответов.
+class _ChatReply {
+  const _ChatReply({
+    required this.content,
+    required this.model,
+    this.finishReason,
+  });
+
+  final String content;
+  final String model;
+  final String? finishReason;
+}

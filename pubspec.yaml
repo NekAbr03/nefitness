@@ -1,0 +1,56 @@
+name: ne_fitness
+description: "Локальный трекер рекомпозиции тела: КБЖУ, замеры, тренировки и Health Connect без собственного бэкенда."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Состояние
+  flutter_riverpod: ^3.3.2
+
+  # Локальная база (SQLite без кодогенерации)
+  sqflite: ^2.4.2+1
+  path: ^1.9.1
+  path_provider: ^2.1.6
+
+  # Секреты (API-ключи)
+  flutter_secure_storage: ^11.2.0
+
+  # Сеть
+  http: ^1.6.0
+
+  # Health Connect
+  health: ^13.3.2
+  # 13.x требует AGP 9 / Kotlin 2.3, которых нет в Flutter 3.38 — берём 12.x.
+  permission_handler: ^12.0.3
+
+  # Ввод еды: камера, штрихкоды, сжатие фото
+  image_picker: ^1.2.3
+  flutter_image_compress: ^2.5.1
+  mobile_scanner: ^7.5.0
+
+  # Бэкап
+  file_picker: ^13.4.0
+  share_plus: ^13.3.1
+
+  # UI и утилиты
+  fl_chart: ^1.3.1
+  intl: ^0.20.3
+  collection: ^1.19.1
+  url_launcher: ^6.3.2
+  cupertino_icons: ^1.0.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.0+3
+
+flutter:
+  uses-material-design: true

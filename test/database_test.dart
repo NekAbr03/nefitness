@@ -1,0 +1,324 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ne_fitness/core/day_key.dart';
+import 'package:ne_fitness/data/db/app_database.dart';
+import 'package:ne_fitness/data/models/enums.dart';
+import 'package:ne_fitness/data/models/exercise_log.dart';
+import 'package:ne_fitness/data/models/food_entry.dart';
+import 'package:ne_fitness/data/models/food_product.dart';
+import 'package:ne_fitness/data/models/health_day.dart';
+import 'package:ne_fitness/data/models/measurement.dart';
+import 'package:ne_fitness/data/models/nutrition_facts.dart';
+import 'package:ne_fitness/data/models/user_profile.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  late AppDatabase db;
+
+  setUp(() async {
+    db = await AppDatabase.open(
+      path: inMemoryDatabasePath,
+      factory: databaseFactoryFfi,
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('схема создаётся, профиль и настройки сохраняются', () async {
+    final created = await db.profile.ensure(UserProfile.initial);
+    expect(created.id, UserProfile.singletonId);
+    expect(created.sex, Sex.male);
+
+    final updated = created.copyWith(
+      heightCm: 180,
+      birthYear: 1996,
+      targetDeficitKcal: 450,
+    );
+    await db.profile.save(updated);
+    final loaded = await db.profile.get();
+    expect(loaded?.heightCm, 180);
+    expect(loaded?.targetDeficitKcal, 450);
+
+    final settings = await db.settings.getOrCreate();
+    expect(settings.providerPreset, AiProviderPreset.openrouter);
+
+    await db.settings.save(
+      settings.copyWith(themePreference: AppThemePreference.dark),
+    );
+    final reloaded = await db.settings.get();
+    expect(reloaded?.themePreference, AppThemePreference.dark);
+    expect(reloaded?.baseUrl, settings.baseUrl);
+  });
+
+  test(
+    'продукт со штрихкодом не дублируется при повторном сохранении',
+    () async {
+      final now = DateTime(2026, 11, 18, 10);
+      final product = FoodProduct(
+        barcode: '4600000000017',
+        name: 'Творог',
+        per100: const NutritionFacts(
+          kcal: 121,
+          proteinG: 17,
+          fatG: 5,
+          carbsG: 3,
+        ),
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final saved = await db.products.save(product);
+      expect(saved.id, isNotNull);
+
+      final second = await db.products.save(
+        product.copyWith(name: 'Творог 5%'),
+      );
+      expect(second.id, saved.id);
+
+      final found = await db.products.findByBarcode('4600000000017');
+      expect(found?.name, 'Творог 5%');
+      expect(await db.products.count(), 1);
+    },
+  );
+
+  test('поиск по библиотеке экранирует служебные символы LIKE', () async {
+    final now = DateTime(2026, 11, 18);
+    for (final name in ['Курица 100%', 'Курица филе', 'Рис']) {
+      await db.products.save(
+        FoodProduct(
+          name: name,
+          per100: const NutritionFacts(kcal: 100),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    final percent = await db.products.search('100%');
+    expect(percent.map((p) => p.name), contains('Курица 100%'));
+    expect(percent.length, 1);
+
+    final all = await db.products.search('Курица');
+    expect(all.length, 2);
+  });
+
+  test('дневник суммирует КБЖУ по приёмам пищи', () async {
+    final day = '2026-11-18';
+    final at = dayStart(day).add(const Duration(hours: 9));
+
+    final product = await db.products.save(
+      FoodProduct(
+        name: 'Овсянка',
+        per100: const NutritionFacts(
+          kcal: 370,
+          proteinG: 13,
+          fatG: 7,
+          carbsG: 60,
+          fiberG: 10,
+        ),
+        createdAt: at,
+        updatedAt: at,
+      ),
+    );
+
+    await db.entries.insertAll([
+      FoodEntry.create(
+        consumedAt: at,
+        mealType: MealType.breakfast,
+        name: 'Овсянка',
+        grams: 80,
+        facts: product.factsFor(80),
+        productId: product.id,
+      ),
+      FoodEntry.create(
+        consumedAt: at.add(const Duration(hours: 1)),
+        mealType: MealType.breakfast,
+        name: 'Кофе с молоком',
+        grams: 200,
+        facts: const NutritionFacts(kcal: 40, proteinG: 2, fatG: 2, carbsG: 4),
+      ),
+      FoodEntry.create(
+        consumedAt: at.add(const Duration(hours: 4)),
+        mealType: MealType.lunch,
+        name: 'Курица',
+        grams: 150,
+        facts: const NutritionFacts(kcal: 250, proteinG: 40, fatG: 8),
+      ),
+    ]);
+
+    final totals = await db.entries.totalsForDay(day);
+    expect(totals.entryCount, 3);
+    expect(totals.totals.kcal, closeTo(370 * 0.8 + 40 + 250, 0.01));
+    expect(
+      totals.forMeal(MealType.breakfast).proteinG,
+      closeTo(13 * 0.8 + 2, 0.01),
+    );
+    expect(totals.forMeal(MealType.dinner).isEmpty, isTrue);
+
+    final entries = await db.entries.forDay(day);
+    expect(entries.length, 3);
+    expect(entries.first.mealType, MealType.breakfast);
+
+    await db.entries.update(entries.first.withGrams(160));
+    final afterEdit = await db.entries.totalsForDay(day);
+    expect(afterEdit.totals.kcal, greaterThan(totals.totals.kcal));
+
+    await db.entries.delete(entries.first.id!);
+    expect(await db.entries.countForDay(day), 2);
+  });
+
+  test('суммы по диапазону дней сгруппированы по датам', () async {
+    final from = '2026-11-17';
+    final to = '2026-11-18';
+    for (final day in [from, to]) {
+      await db.entries.insert(
+        FoodEntry.create(
+          consumedAt: dayStart(day).add(const Duration(hours: 12)),
+          mealType: MealType.lunch,
+          name: 'Обед',
+          grams: 300,
+          facts: const NutritionFacts(kcal: 600, proteinG: 45),
+        ),
+      );
+    }
+
+    final totals = await db.entries.totalsForRange(from, to);
+    expect(totals.length, 2);
+    expect(totals.first.day, from);
+    expect(totals.last.totals.kcal, 600);
+  });
+
+  test('замеры и дни Health Connect читаются в правильном порядке', () async {
+    final day = '2026-11-18';
+    await db.measurements.insert(
+      Measurement.at(
+        measuredAt: dayStart(day).add(const Duration(hours: 7)),
+        weightKg: 82.4,
+        bodyFatPct: 18.2,
+        bmrKcal: 1810,
+        source: MeasurementSource.smartScale,
+      ),
+    );
+    await db.measurements.insert(
+      Measurement.at(
+        measuredAt: dayStart(day).add(const Duration(hours: 19)),
+        weightKg: 81.9,
+      ),
+    );
+
+    final latest = await db.measurements.latest();
+    expect(latest?.weightKg, 81.9);
+    expect(await db.measurements.recent().then((v) => v.length), 2);
+
+    final withFat = await db.measurements.latestWithBodyFat();
+    expect(withFat?.bodyFatPct, 18.2);
+    expect(withFat?.leanMassKg, closeTo(82.4 * 0.818, 0.001));
+
+    await db.health.upsertAll([
+      HealthDay(
+        day: '2026-11-17',
+        steps: 5000,
+        activeKcal: 320,
+        syncedAt: DateTime(2026, 11, 18),
+      ),
+      HealthDay(
+        day: day,
+        steps: 9120,
+        activeKcal: 540.5,
+        sleepMinutes: 430,
+        sleepStart: DateTime(2026, 11, 18, 0, 30),
+        sleepEnd: DateTime(2026, 11, 18, 7, 40),
+        syncedAt: DateTime(2026, 11, 18, 8),
+      ),
+    ]);
+
+    final today = await db.health.forDay(day);
+    expect(today?.steps, 9120);
+    expect(today?.activeKcal, 540.5);
+    expect(today?.sleepMinutes, 430);
+
+    final sleep = await db.health.latestWithSleep();
+    expect(sleep?.day, day);
+    expect((await db.health.recent()).first.day, day);
+  });
+
+  test('тренировка: сессия на день, подходы и каскадное удаление', () async {
+    final day = '2026-11-19';
+    final at = dayStart(day).add(const Duration(hours: 18));
+    final session = await db.workouts.startSession(
+      programDay: 1,
+      day: day,
+      startedAt: at,
+    );
+    expect(session.id, isNotNull);
+
+    final same = await db.workouts.startSession(programDay: 1, day: day);
+    expect(same.id, session.id);
+
+    await db.workouts.replaceLogs(session.id!, [
+      ExerciseLog(
+        sessionId: session.id!,
+        exerciseKey: 'wall_handstand',
+        setIndex: 1,
+        holdSeconds: 40,
+        completed: true,
+        createdAt: at,
+      ),
+      ExerciseLog(
+        sessionId: session.id!,
+        exerciseKey: 'pushups',
+        setIndex: 1,
+        targetReps: 12,
+        reps: 12,
+        completed: true,
+        createdAt: at,
+      ),
+    ]);
+
+    final logs = await db.workouts.logsForSession(session.id!);
+    expect(logs.length, 2);
+    expect(logs.first.exerciseKey, 'pushups');
+
+    await db.workouts.finishSession(
+      session.id!,
+      finishedAt: at.add(const Duration(minutes: 28)),
+    );
+
+    final finished = await db.workouts.sessionForDay(day, 1);
+    expect(finished?.isFinished, isTrue);
+    expect(finished?.durationSec, 28 * 60);
+    expect(await db.workouts.completedCount(), 1);
+
+    final previous = await db.workouts.previousFinished(1, '2026-11-20');
+    expect(previous?.id, session.id);
+
+    await db.raw.delete(
+      'workout_sessions',
+      where: 'id = ?',
+      whereArgs: [session.id],
+    );
+    expect(await db.workouts.logsForSession(session.id!), isEmpty);
+  });
+
+  test('агрегированная статистика и транзакция доступны', () async {
+    final now = DateTime(2026, 11, 18);
+    await db.transaction((txn) async {
+      await txn.insert('food_products', {
+        'name': 'Импорт',
+        'kcal_per_100g': 100.0,
+        'source': 'imported',
+        'created_at': now.millisecondsSinceEpoch,
+        'updated_at': now.millisecondsSinceEpoch,
+      });
+    });
+
+    final stats = await db.stats();
+    expect(stats.schemaVersion, AppDatabase.schemaVersion);
+    expect(stats.productCount, 1);
+    expect(stats.entryCount, 0);
+    expect(stats.sizeBytes, 0);
+  });
+}
