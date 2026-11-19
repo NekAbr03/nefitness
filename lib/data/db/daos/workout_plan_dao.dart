@@ -183,4 +183,22 @@ class WorkoutPlanDao {
 
   /// Возвращает базовые упражнения и программу обоих дней.
   Future<void> restoreDefaults() => seedWorkoutDefaults(_db);
+
+  Future<Map<int, String>> programNames() async {
+    final rows = await _db.query(Tables.workoutPrograms, orderBy: 'id ASC');
+    return {
+      for (final row in rows)
+        (row['id'] as num).toInt(): row['name'] as String? ?? 'Программа',
+    };
+  }
+
+  Future<void> renameProgram(int id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await _db.insert(Tables.workoutPrograms, {
+      'id': id,
+      'name': trimmed,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 }

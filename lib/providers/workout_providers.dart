@@ -34,6 +34,11 @@ final workoutPlanProvider = FutureProvider.family<List<WorkoutPlanEntry>, int>((
   return ref.watch(appDatabaseProvider).workoutPlans.entriesForDay(programDay);
 });
 
+/// Названия программ (1/2), редактируются пользователем.
+final workoutProgramsProvider = FutureProvider<Map<int, String>>((ref) {
+  return ref.watch(appDatabaseProvider).workoutPlans.programNames();
+});
+
 final exerciseCatalogProvider = FutureProvider<List<Exercise>>((ref) {
   return ref.watch(appDatabaseProvider).workoutPlans.catalog();
 });
@@ -43,11 +48,13 @@ class SelectedWorkout {
   const SelectedWorkout({
     required this.day,
     required this.programDay,
+    required this.programName,
     required this.entries,
   });
 
   final WorkoutWeekDay? day;
   final int? programDay;
+  final String? programName;
   final List<WorkoutPlanEntry> entries;
 
   bool get isRest => programDay == null;
@@ -63,7 +70,14 @@ final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
       ? const <WorkoutPlanEntry>[]
       : await ref.watch(workoutPlanProvider(programDay).future);
 
-  return SelectedWorkout(day: day, programDay: programDay, entries: entries);
+  final names = await ref.watch(workoutProgramsProvider.future);
+
+  return SelectedWorkout(
+    day: day,
+    programDay: programDay,
+    programName: names[programDay],
+    entries: entries,
+  );
 });
 
 final workoutActionsProvider = Provider<WorkoutActions>(WorkoutActions.new);
@@ -220,5 +234,11 @@ class WorkoutActions {
     refresh(1);
     refresh(2);
     _ref.invalidate(workoutWeekProvider);
+  }
+
+  Future<void> renameProgram(int id, String name) async {
+    await _ref.read(appDatabaseProvider).workoutPlans.renameProgram(id, name);
+    _ref.invalidate(workoutProgramsProvider);
+    _ref.invalidate(selectedWorkoutProvider);
   }
 }

@@ -358,3 +358,35 @@ Future<void> upgradeToV4(DatabaseExecutor db) async {
   await batch.commit(noResult: true);
   await seedWorkoutCalendar(db);
 }
+
+/// DDL версии 5: человеческие названия программ вместо «День 1/2».
+const List<String> kSchemaV5 = <String>[
+  '''
+  CREATE TABLE ${Tables.workoutPrograms} (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CHECK (id BETWEEN 1 AND 8)
+  )
+  ''',
+  '''
+  INSERT OR IGNORE INTO ${Tables.workoutPrograms} (id, name, updated_at)
+  VALUES
+    (1, 'Верх и кор', CAST(strftime('%s','now') AS INTEGER) * 1000),
+    (2, 'Тяга и низ', CAST(strftime('%s','now') AS INTEGER) * 1000)
+  ''',
+];
+
+Future<void> upgradeToV5(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in kSchemaV5) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+}
+
+Future<void> seedWorkoutPrograms(DatabaseExecutor db) async {
+  final batch = db.batch();
+  batch.execute(kSchemaV5[1]);
+  await batch.commit(noResult: true);
+}

@@ -28,7 +28,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
   static const String fileName = 'recomp.db';
 
   /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
@@ -40,6 +40,7 @@ class AppDatabase {
         2: upgradeToV2,
         3: upgradeToV3,
         4: upgradeToV4,
+        5: upgradeToV5,
       };
 
   late final ProfileDao profile = ProfileDao(_db);
@@ -120,6 +121,15 @@ class AppDatabase {
     }
     if (calendarCount == 0) {
       await seedWorkoutCalendar(_db);
+    }
+
+    final programCount =
+        Sqflite.firstIntValue(
+          await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.workoutPrograms}'),
+        ) ??
+        0;
+    if (programCount == 0) {
+      await seedWorkoutPrograms(_db);
     }
   }
 
