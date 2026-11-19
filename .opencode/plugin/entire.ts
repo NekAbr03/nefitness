@@ -24,6 +24,10 @@ import type { Plugin } from "@opencode-ai/plugin"
  * surrounding OpenCode operation.
  */
 function hookCmd(hookName: string): string[] {
+  // Local patch for Windows: `sh` is not guaranteed to exist, so use cmd.exe.
+  if (process.platform === "win32") {
+    return ["cmd", "/d", "/s", "/c", `entire hooks opencode ${hookName}`]
+  }
   return ["sh", "-c", `if ! command -v entire >/dev/null 2>&1; then exit 0; fi; exec entire hooks opencode ${hookName}`]
 }
 
