@@ -84,6 +84,21 @@ enum MeasurementSource {
 enum AiProviderPreset {
   openrouter('openrouter', 'OpenRouter'),
   groq('groq', 'Groq'),
+  google('google', 'Google Gemini'),
+  openai('openai', 'OpenAI'),
+  deepseek('deepseek', 'DeepSeek'),
+  mistral('mistral', 'Mistral'),
+  xai('xai', 'xAI (Grok)'),
+  together('together', 'Together AI'),
+  fireworks('fireworks', 'Fireworks AI'),
+  perplexity('perplexity', 'Perplexity'),
+  cohere('cohere', 'Cohere'),
+  cerebras('cerebras', 'Cerebras'),
+  sambanova('sambanova', 'SambaNova'),
+  dashscope('dashscope', 'Alibaba Qwen (DashScope)'),
+  zhipu('zhipu', 'Zhipu GLM'),
+  siliconflow('siliconflow', 'SiliconFlow'),
+  github('github', 'GitHub Models'),
   custom('custom', 'Custom / прокси');
 
   const AiProviderPreset(this.code, this.label);

@@ -24,6 +24,7 @@ import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../schedule/schedule_import_sheet.dart';
 import 'model_picker_sheet.dart';
+import 'provider_picker_sheet.dart';
 
 /// BYOK-настройки: провайдер, ключ, модели и личные цели.
 class SettingsScreen extends ConsumerWidget {
@@ -554,19 +555,43 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<AiProviderPreset>(
-                initialValue: preset,
-                decoration: const InputDecoration(labelText: 'Провайдер'),
-                items: [
-                  for (final value in AiProviderPreset.values)
-                    DropdownMenuItem(value: value, child: Text(value.label)),
-                ],
-                onChanged: (value) {
-                  if (value == null || value == preset) return;
-                  ref
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () async {
+                  final picked = await showProviderPickerSheet(
+                    context,
+                    selected: preset,
+                  );
+                  if (picked == null || picked == preset || !mounted) return;
+                  await ref
                       .read(settingsControllerProvider.notifier)
-                      .applyPreset(value);
+                      .applyPreset(picked);
                 },
+                child: InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Провайдер'),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(preset.label),
+                            if (AiPreset.forPreset(preset).baseUrl.isNotEmpty)
+                              Text(
+                                AiPreset.forPreset(preset).baseUrl,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.expand_more),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(

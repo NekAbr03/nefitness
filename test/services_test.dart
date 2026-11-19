@@ -553,6 +553,18 @@ void main() {
         AiProviderPreset.groq,
       );
       expect(
+        service.detectPreset(apiKey: 'AIzaSyExample', baseUrl: ''),
+        AiProviderPreset.google,
+      );
+      expect(
+        service.detectPreset(apiKey: 'xai-example', baseUrl: ''),
+        AiProviderPreset.xai,
+      );
+      expect(
+        service.detectPreset(apiKey: '', baseUrl: 'https://api.mistral.ai/v1'),
+        AiProviderPreset.mistral,
+      );
+      expect(
         service.detectPreset(
           apiKey: 'secret',
           baseUrl: 'https://proxy.example.com/v1',

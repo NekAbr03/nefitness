@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/ai_presets.dart';
 import '../models/ai_model_info.dart';
 import '../models/enums.dart';
 
@@ -34,19 +35,30 @@ class ProviderDiscoveryService {
     'scout',
   ];
 
-  /// Ключи OpenRouter начинаются с `sk-or-`, Groq — с `gsk_`.
+  /// Определяет провайдера по префиксу ключа и/или хосту Base URL.
   AiProviderPreset? detectPreset({
     required String apiKey,
     required String baseUrl,
   }) {
     final key = apiKey.trim();
-    if (key.startsWith('sk-or-')) return AiProviderPreset.openrouter;
-    if (key.startsWith('gsk_')) return AiProviderPreset.groq;
+    for (final preset in AiPreset.all) {
+      for (final prefix in preset.keyPrefixes) {
+        if (key.isNotEmpty && key.startsWith(prefix)) {
+          return preset.preset;
+        }
+      }
+    }
 
     final url = baseUrl.trim().toLowerCase();
-    if (url.contains('openrouter.ai')) return AiProviderPreset.openrouter;
-    if (url.contains('api.groq.com')) return AiProviderPreset.groq;
-    if (url.isNotEmpty) return AiProviderPreset.custom;
+    if (url.isNotEmpty) {
+      for (final preset in AiPreset.all) {
+        final host = preset.hostHint;
+        if (host != null && host.isNotEmpty && url.contains(host)) {
+          return preset.preset;
+        }
+      }
+      return AiProviderPreset.custom;
+    }
     return null;
   }
 
