@@ -136,14 +136,14 @@ class DashboardScreen extends ConsumerWidget {
                 child: dashboard.when(
                   loading: () => ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 160),
                     children: const [
                       Center(child: CircularProgressIndicator()),
                     ],
                   ),
                   error: (error, stackTrace) => ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
                     children: [
                       Card(
                         child: Padding(
@@ -343,7 +343,7 @@ class _DashboardBody extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
       children: [
         CalorieSummaryCard(
           data: data,

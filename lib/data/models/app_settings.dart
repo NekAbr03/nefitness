@@ -16,6 +16,9 @@ class AppSettings {
     required this.visionModelId,
     this.themePreference = AppThemePreference.system,
     this.onboardingDone = false,
+    this.workStartHour = 10,
+    this.workEndHour = 22,
+    this.workPattern = WorkPattern.shift,
     this.lastHealthSyncAt,
     required this.updatedAt,
   });
@@ -46,6 +49,12 @@ class AppSettings {
 
   final AppThemePreference themePreference;
   final bool onboardingDone;
+
+  /// Рабочее окно: тренер ставит тренировки вне него.
+  final int workStartHour;
+  final int workEndHour;
+  final WorkPattern workPattern;
+
   final DateTime? lastHealthSyncAt;
   final DateTime updatedAt;
 
@@ -82,6 +91,9 @@ class AppSettings {
     String? visionModelId,
     AppThemePreference? themePreference,
     bool? onboardingDone,
+    int? workStartHour,
+    int? workEndHour,
+    WorkPattern? workPattern,
     Object? lastHealthSyncAt = _unset,
     DateTime? updatedAt,
   }) {
@@ -92,6 +104,9 @@ class AppSettings {
       visionModelId: visionModelId ?? this.visionModelId,
       themePreference: themePreference ?? this.themePreference,
       onboardingDone: onboardingDone ?? this.onboardingDone,
+      workStartHour: workStartHour ?? this.workStartHour,
+      workEndHour: workEndHour ?? this.workEndHour,
+      workPattern: workPattern ?? this.workPattern,
       lastHealthSyncAt: identical(lastHealthSyncAt, _unset)
           ? this.lastHealthSyncAt
           : lastHealthSyncAt as DateTime?,
@@ -125,6 +140,9 @@ class AppSettings {
         stringOrNull(map['theme_preference']),
       ),
       onboardingDone: boolFrom(map['onboarding_done']),
+      workStartHour: intOr(map['work_start_hour'], 10),
+      workEndHour: intOr(map['work_end_hour'], 22),
+      workPattern: WorkPattern.fromCode(stringOrNull(map['work_pattern'])),
       lastHealthSyncAt: dateOrNull(map['last_health_sync_at']),
       updatedAt: dateOrNull(map['updated_at']) ?? DateTime.now(),
     );
@@ -142,6 +160,9 @@ class AppSettings {
           other.visionModelId == visionModelId &&
           other.themePreference == themePreference &&
           other.onboardingDone == onboardingDone &&
+          other.workStartHour == workStartHour &&
+          other.workEndHour == workEndHour &&
+          other.workPattern == workPattern &&
           other.lastHealthSyncAt == lastHealthSyncAt &&
           other.updatedAt == updatedAt;
 

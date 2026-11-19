@@ -9,6 +9,7 @@ import 'package:ne_fitness/data/models/health_day.dart';
 import 'package:ne_fitness/data/models/measurement.dart';
 import 'package:ne_fitness/data/models/nutrition_facts.dart';
 import 'package:ne_fitness/data/models/user_profile.dart';
+import 'package:ne_fitness/data/models/parsed_workout_plan.dart';
 import 'package:ne_fitness/data/models/workout_plan_item.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -375,6 +376,26 @@ void main() {
     final loaded = await db.health.forDay('2026-11-19');
     expect(loaded?.workoutCount, 2);
     expect(loaded?.workoutMinutes, 55);
+  });
+
+  test('корректировка тренировки на сегодня сохраняется', () async {
+    await db.workoutPlans.saveOverride('2026-11-19', 1, [
+      ParsedExercise(
+        name: 'Планка',
+        instructions: 'Держите 30 секунд.',
+        kind: ExerciseKind.hold,
+        sets: 2,
+        seconds: 30,
+        restSeconds: 45,
+      ),
+    ]);
+
+    final override = await db.workoutPlans.overrideFor('2026-11-19');
+    expect(override?.programId, 1);
+    expect(override?.items.single.name, 'Планка');
+
+    await db.workoutPlans.clearOverride('2026-11-19');
+    expect(await db.workoutPlans.overrideFor('2026-11-19'), isNull);
   });
 
   test('агрегированная статистика и транзакция доступны', () async {

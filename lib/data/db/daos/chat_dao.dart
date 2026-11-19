@@ -34,4 +34,13 @@ class ChatDao {
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
+
+  Future<void> markActionsApplied(int id) async {
+    await _db.update(
+      Tables.chatMessages,
+      {'actions_applied': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }

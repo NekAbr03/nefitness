@@ -91,6 +91,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   late final TextEditingController _activity;
   late final TextEditingController _height;
   late final TextEditingController _birthYear;
+  late final TextEditingController _workStart;
+  late final TextEditingController _workEnd;
+  late WorkPattern _workPattern;
 
   bool _showKey = false;
   bool _saving = false;
@@ -124,6 +127,13 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _birthYear = TextEditingController(
       text: widget.profile.birthYear?.toString() ?? '',
     );
+    _workStart = TextEditingController(
+      text: widget.settings.workStartHour.toString(),
+    );
+    _workEnd = TextEditingController(
+      text: widget.settings.workEndHour.toString(),
+    );
+    _workPattern = widget.settings.workPattern;
   }
 
   @override
@@ -153,6 +163,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       _activity,
       _height,
       _birthYear,
+      _workStart,
+      _workEnd,
     ]) {
       controller.dispose();
     }
@@ -164,6 +176,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       baseUrl: _baseUrl.text.trim(),
       textModelId: _textModel.text.trim(),
       visionModelId: _visionModel.text.trim(),
+      workStartHour: int.tryParse(_workStart.text.trim()),
+      workEndHour: int.tryParse(_workEnd.text.trim()),
+      workPattern: _workPattern,
     );
   }
 
@@ -195,6 +210,19 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     );
     if (activity == null || activity < 1.0 || activity > 2.2) {
       setState(() => _error = 'Коэффициент активности — от 1.0 до 2.2');
+      return;
+    }
+
+    final workStart = int.tryParse(_workStart.text.trim());
+    final workEnd = int.tryParse(_workEnd.text.trim());
+    if (workStart == null ||
+        workEnd == null ||
+        workStart < 0 ||
+        workStart > 23 ||
+        workEnd < 1 ||
+        workEnd > 24 ||
+        workStart >= workEnd) {
+      setState(() => _error = 'Рабочее окно: часы 0–24, начало раньше конца');
       return;
     }
 
@@ -684,6 +712,54 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onPressed: () => showScheduleImportSheet(context),
                 icon: const Icon(Icons.calendar_month_outlined, size: 20),
                 label: const Text('Импортировать график'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Работа',
+          subtitle:
+              'Тренер ставит тренировки вне рабочего окна и учитывает '
+              'формат: смены или 5/2.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<WorkPattern>(
+                segments: [
+                  for (final value in WorkPattern.values)
+                    ButtonSegment(value: value, label: Text(value.label)),
+                ],
+                selected: {_workPattern},
+                showSelectedIcon: false,
+                onSelectionChanged: (values) =>
+                    setState(() => _workPattern = values.first),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _workStart,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Начало',
+                        suffixText: 'ч',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _workEnd,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Конец',
+                        suffixText: 'ч',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

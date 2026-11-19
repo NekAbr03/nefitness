@@ -22,6 +22,7 @@ class CoachContextBuilder {
     final buffer = StringBuffer();
 
     final profile = await _db.profile.get();
+    final settings = await _db.settings.getOrCreate();
     final measurement = await _db.measurements.latest();
     final healthDays = await _db.health.recent(limit: 4);
     final totals = await _db.entries.totalsForDay(key);
@@ -30,6 +31,13 @@ class CoachContextBuilder {
     final sessions = await _db.workouts.recentSessions(limit: 3);
 
     buffer.writeln('Дата: $key');
+
+    final pattern = settings.workPattern;
+    buffer.writeln(
+      'Работа: ${pattern.label.toLowerCase()}, '
+      '${settings.workStartHour}:00–${settings.workEndHour}:00. '
+      'Тренировки лучше ставить вне этого окна.',
+    );
 
     if (profile != null) {
       final age = profile.ageAt(DateTime.now());
@@ -74,6 +82,18 @@ class CoachContextBuilder {
         );
       }
     }
+
+    final programs = await _db.workoutPlans.programNames();
+    final workoutWeek = await _db.workoutPlans.week();
+    final weekday = DateTime.now().weekday;
+    final todayProgram = workoutWeek
+        .where((value) => value.weekday == weekday)
+        .map((value) => value.programDay)
+        .firstOrNull;
+    buffer.writeln(
+      'Программы: ${programs.entries.map((entry) => '${entry.key} — ${entry.value}').join(', ')}. '
+      'Сегодня: ${todayProgram == null ? 'отдых' : programs[todayProgram] ?? 'программа $todayProgram'}.',
+    );
 
     if (schedule.isEmpty) {
       buffer.writeln('График смен: не загружен.');

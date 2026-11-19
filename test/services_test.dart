@@ -342,7 +342,7 @@ void main() {
         ],
       );
 
-      expect(answer, contains('стойку'));
+      expect(answer.text, contains('стойку'));
       final messages = sent['messages'] as List<dynamic>;
       expect(messages.first['role'], 'system');
       expect(messages.first['content'], contains('Сон: 5 ч'));
@@ -718,6 +718,77 @@ void main() {
       expect(split.days[5], 1);
       expect(split.trainingDays, 3);
       expect(split.note, 'две тренировки');
+    });
+  });
+
+  group('Действия тренера', () {
+    test('разбирает JSON-конверт с действиями', () async {
+      final settings = AppSettings.defaults().copyWith(
+        baseUrl: 'https://example.test/v1',
+        textModelId: 'coach-model',
+      );
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content':
+                      '{"reply":"Записал вес и поправил неделю.",'
+                      '"actions":[{"type":"set_weight","weight_kg":75.6},'
+                      '{"type":"update_week","days":{"1":1,"2":null,"3":2,'
+                      '"4":null,"5":1,"6":null,"7":null}}]}',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      final reply = await AiFoodParser(client: client).chat(
+        settings: settings,
+        apiKey: 'secret',
+        context: 'контекст',
+        history: const [],
+      );
+
+      expect(reply.text, contains('Записал вес'));
+      expect(reply.actions.length, 2);
+      expect(reply.actions.first.type, 'set_weight');
+      expect(reply.actions.first.data['weight_kg'], 75.6);
+      expect(reply.actions.last.type, 'update_week');
+    });
+
+    test('обычный markdown без конверта не ломает чат', () async {
+      final settings = AppSettings.defaults().copyWith(
+        baseUrl: 'https://example.test/v1',
+        textModelId: 'coach-model',
+      );
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '**Совет:** сегодня отдых.'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      final reply = await AiFoodParser(client: client).chat(
+        settings: settings,
+        apiKey: 'secret',
+        context: 'контекст',
+        history: const [],
+      );
+
+      expect(reply.actions, isEmpty);
+      expect(reply.text, contains('Совет'));
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/workout_plan_item.dart';
 import '../../data/models/workout_week_day.dart';
+import '../../core/day_key.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/workout_providers.dart';
 import 'ai_plan_sheet.dart';
@@ -99,6 +100,47 @@ class WorkoutsScreen extends ConsumerWidget {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (value.overrideApplied)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.tertiaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.auto_fix_high,
+                                size: 18,
+                                color: theme.colorScheme.onTertiaryContainer,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Тренер скорректировал тренировку на сегодня',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color:
+                                        theme.colorScheme.onTertiaryContainer,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await ref
+                                      .read(appDatabaseProvider)
+                                      .workoutPlans
+                                      .clearOverride(todayKey());
+                                  ref.invalidate(todayOverrideProvider);
+                                  ref.invalidate(selectedWorkoutProvider);
+                                },
+                                child: const Text('Сбросить'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     if (todayState != null &&
                         todayState.isToday &&

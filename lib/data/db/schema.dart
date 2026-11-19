@@ -404,3 +404,30 @@ Future<void> upgradeToV6(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 7: рабочее окно, действия тренера и корректировка дня.
+const List<String> kSchemaV7 = <String>[
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN work_start_hour INTEGER NOT NULL DEFAULT 10",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN work_end_hour INTEGER NOT NULL DEFAULT 22",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN work_pattern TEXT NOT NULL DEFAULT 'shift'",
+  "ALTER TABLE ${Tables.chatMessages} ADD COLUMN actions_json TEXT",
+  "ALTER TABLE ${Tables.chatMessages} "
+      "ADD COLUMN actions_applied INTEGER NOT NULL DEFAULT 0",
+  '''
+  CREATE TABLE ${Tables.workoutDayOverrides} (
+    date TEXT PRIMARY KEY,
+    program_id INTEGER NOT NULL,
+    items_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )
+  ''',
+];
+
+Future<void> upgradeToV7(DatabaseExecutor db) async {
+  for (final statement in kSchemaV7) {
+    await db.execute(statement);
+  }
+}

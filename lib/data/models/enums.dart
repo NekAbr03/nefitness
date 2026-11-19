@@ -64,6 +64,7 @@ enum MeasurementSource {
   smartScale('smart_scale', 'Умные весы'),
   screenshot('screenshot', 'Скриншот весов'),
   healthConnect('health_connect', 'Health Connect'),
+  coach('coach', 'Тренер'),
   imported('imported', 'Импорт');
 
   const MeasurementSource(this.code, this.label);
@@ -95,6 +96,25 @@ enum AiProviderPreset {
       if (value.code == code) return value;
     }
     return AiProviderPreset.openrouter;
+  }
+}
+
+/// Формат работы — нужен тренеру, чтобы выбирать дни тренировок.
+enum WorkPattern {
+  shift('shift', 'Смены'),
+  fiveTwo('five_two', '5/2'),
+  free('free', 'Свободный');
+
+  const WorkPattern(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static WorkPattern fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return WorkPattern.shift;
   }
 }
 

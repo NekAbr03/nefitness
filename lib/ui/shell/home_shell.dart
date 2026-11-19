@@ -7,7 +7,8 @@ import '../dashboard/dashboard_screen.dart';
 import '../settings/settings_screen.dart';
 import '../workouts/workouts_screen.dart';
 
-/// Каркас с плавающей «таблеткой» снизу — без боковых меню.
+/// Каркас с плавающей «таблеткой» снизу: активная вкладка разворачивается
+/// в пилюлю с подписью, остальные — только иконки (как в Google Photos).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
@@ -29,53 +30,140 @@ class HomeShell extends ConsumerWidget {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-        child: DecoratedBox(
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(36),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.25),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(36),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _NavItem(
+                        icon: Icons.today_outlined,
+                        selectedIcon: Icons.today,
+                        label: 'Сегодня',
+                        selected: index == 0,
+                        onTap: () =>
+                            ref.read(selectedTabProvider.notifier).select(0),
+                      ),
+                      _NavItem(
+                        icon: Icons.fitness_center_outlined,
+                        selectedIcon: Icons.fitness_center,
+                        label: 'Тренировки',
+                        selected: index == 1,
+                        onTap: () =>
+                            ref.read(selectedTabProvider.notifier).select(1),
+                      ),
+                      _NavItem(
+                        icon: Icons.psychology_outlined,
+                        selectedIcon: Icons.psychology,
+                        label: 'Тренер',
+                        selected: index == 2,
+                        onTap: () =>
+                            ref.read(selectedTabProvider.notifier).select(2),
+                      ),
+                      _NavItem(
+                        icon: Icons.tune_outlined,
+                        selectedIcon: Icons.tune,
+                        label: 'Настройки',
+                        selected: index == 3,
+                        onTap: () =>
+                            ref.read(selectedTabProvider.notifier).select(3),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(
+            horizontal: selected ? 16 : 12,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(36),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: 0.22),
-                blurRadius: 26,
-                offset: const Offset(0, 10),
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? selectedIcon : icon,
+                size: 22,
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          label,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(36),
-            child: NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (value) =>
-                  ref.read(selectedTabProvider.notifier).select(value),
-              backgroundColor: scheme.surfaceContainer,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              height: 72,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              indicatorColor: scheme.primaryContainer,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.today_outlined),
-                  selectedIcon: Icon(Icons.today),
-                  label: 'Сегодня',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.fitness_center_outlined),
-                  selectedIcon: Icon(Icons.fitness_center),
-                  label: 'Тренировки',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.psychology_outlined),
-                  selectedIcon: Icon(Icons.psychology),
-                  label: 'Тренер',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.tune_outlined),
-                  selectedIcon: Icon(Icons.tune),
-                  label: 'Настройки',
-                ),
-              ],
-            ),
           ),
         ),
       ),

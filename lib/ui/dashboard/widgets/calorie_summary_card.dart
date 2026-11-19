@@ -45,7 +45,26 @@ class CalorieSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onEditWeight,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.monitor_weight_outlined, size: 18),
+                label: Text(
+                  data.latestMeasurement == null
+                      ? 'Добавить вес'
+                      : 'Вес ${formatWeight(data.latestMeasurement!.weightKg)} кг'
+                            '${data.latestMeasurement!.bodyFatPct == null ? '' : ' · ${data.latestMeasurement!.bodyFatPct!.toStringAsFixed(1)}%'}'
+                            ' · изменить',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

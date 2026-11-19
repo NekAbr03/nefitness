@@ -3,7 +3,9 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/chat_message.dart';
+import '../../data/models/coach_action.dart';
 import '../../providers/chat_providers.dart';
+import '../../providers/coach_action_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/shell_providers.dart';
 import '../common/format.dart';
@@ -242,13 +244,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
-class _Bubble extends StatelessWidget {
+class _Bubble extends ConsumerWidget {
   const _Bubble({required this.message});
 
   final ChatMessage message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isUser = message.isUser;
@@ -287,6 +289,15 @@ class _Bubble extends StatelessWidget {
                 selectable: true,
                 styleSheet: _markdownStyle(theme, scheme.onSurface),
               ),
+            if (!isUser && message.actions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final action in message.actions)
+                _ActionTile(
+                  action: action,
+                  applied: message.actionsApplied,
+                  onApply: () => _applyAction(context, ref, action),
+                ),
+            ],
             const SizedBox(height: 4),
             Text(
               formatClock(message.createdAt),
@@ -300,6 +311,77 @@ class _Bubble extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+Future<void> _applyAction(
+  BuildContext context,
+  WidgetRef ref,
+  CoachAction action,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final result = await ref
+        .read(coachActionsProvider)
+        .apply(action, messageId: null);
+    messenger.showSnackBar(SnackBar(content: Text(result)));
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Не удалось применить: $error')),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.action,
+    required this.applied,
+    required this.onApply,
+  });
+
+  final CoachAction action;
+  final bool applied;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            applied ? Icons.check_circle : Icons.auto_fix_high,
+            size: 18,
+            color: applied ? scheme.primary : scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              action.label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: applied ? null : onApply,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 34),
+            ),
+            child: Text(applied ? 'Применено' : 'Применить'),
+          ),
+        ],
       ),
     );
   }

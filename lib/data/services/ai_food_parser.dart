@@ -8,6 +8,7 @@ import '../models/enums.dart';
 import '../models/food_product.dart';
 import '../models/nutrition_facts.dart';
 import '../models/chat_message.dart';
+import '../models/coach_action.dart';
 import '../models/parsed_meal.dart';
 import '../models/parsed_schedule.dart';
 import '../models/parsed_workout_plan.dart';
@@ -669,8 +670,8 @@ $programDay из 4–6 упражнений.
     return result;
   }
 
-  /// Обычный диалог с тренером: контекст уже собран приложением.
-  Future<String> chat({
+  /// Диалог с тренером: контекст уже собран приложением.
+  Future<CoachReply> chat({
     required AppSettings settings,
     required String apiKey,
     required String context,
@@ -703,17 +704,53 @@ $programDay из 4–6 упражнений.
         'Попробуйте другую модель в настройках.',
       );
     }
-    return text;
+    return _parseCoachReply(text);
+  }
+
+  CoachReply _parseCoachReply(String raw) {
+    final jsonText = _extractJson(raw);
+    try {
+      final decoded = jsonDecode(jsonText);
+      if (decoded is Map<String, dynamic> && decoded['reply'] is String) {
+        return CoachReply(
+          text: (decoded['reply'] as String).trim(),
+          actions: CoachAction.listFromJson(decoded['actions']),
+        );
+      }
+    } catch (_) {
+      // Модель ответила обычным markdown — так тоже можно.
+    }
+    return CoachReply(text: raw.trim());
   }
 
   String _chatSystemPrompt(String context) =>
       '''
 Ты — персональный тренер и нутрициолог приложения neFitness.
-Отвечай по-русски, кратко и по делу. Не ставь медицинских диагнозов.
-Опирайся ТОЛЬКО на контекст ниже; если данных не хватает — прямо скажи, чего.
-Учитывай сон, рабочий график (смены/выходные) и бережное отношение к колену:
-без прыжков, глубоких приседаний и ударной нагрузки.
-Давай конкретные цифры и 2–5 коротких пунктов.
+Отвечай ТОЛЬКО валидным JSON без markdown вокруг:
+{
+  "reply": "ответ пользователю в markdown (списки, **жирный**)",
+  "actions": []
+}
+
+Действия добавляй, только если пользователь прямо просит что-то изменить.
+Форматы:
+1. Записать вес:
+{"type":"set_weight","weight_kg":75.6,"body_fat_pct":18.9}
+2. Расписание недели (1 — Пн … 7 — Вс, значение — программа 1/2 или null):
+{"type":"update_week","days":{"1":1,"2":null,"3":2,"4":null,"5":1,"6":null,"7":null},"note":"почему так"}
+3. Заменить программу на будущее:
+{"type":"update_program","program":1,"items":[{"name":"Отжимания","kind":"reps","sets":3,"reps":12,"rest_seconds":90,"instructions":"техника"}]}
+4. Скорректировать только сегодняшнюю тренировку (не меняя будущие):
+{"type":"update_today","date":"2026-11-19","program":1,"items":[...]}
+
+Правила:
+- Учитывай рабочее окно и формат работы из контекста: тренировки ставь вне
+  рабочих часов; при сменах не планируй силовые после ночной смены.
+- Не ограничивайся выходными: если график 5/2, можно ставить короткие
+  тренировки в будни вечером, если это разумно.
+- Учитывай сон и бережное отношение к колену (без прыжков и глубоких приседаний).
+- Если пользователь просто спрашивает — "actions": [].
+- В reply кратко объясни, что предлагаешь и почему.
 
 КОНТЕКСТ ПОЛЬЗОВАТЕЛЯ:
 $context

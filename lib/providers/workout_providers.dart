@@ -1,11 +1,12 @@
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/day_key.dart';
 import '../data/models/exercise.dart';
 import '../data/models/parsed_workout_plan.dart';
+import '../data/models/workout_day_override.dart';
 import '../data/models/workout_plan_item.dart';
 import '../data/models/workout_week_day.dart';
-import '../../core/day_key.dart';
 import 'app_providers.dart';
 
 /// Выбранный день недели (1 — понедельник … 7 — воскресенье).
@@ -51,6 +52,7 @@ class SelectedWorkout {
     required this.programDay,
     required this.programName,
     required this.entries,
+    this.overrideApplied = false,
   });
 
   final WorkoutWeekDay? day;
@@ -58,7 +60,51 @@ class SelectedWorkout {
   final String? programName;
   final List<WorkoutPlanEntry> entries;
 
+  /// Тренер скорректировал именно сегодняшнюю тренировку.
+  final bool overrideApplied;
+
   bool get isRest => programDay == null;
+}
+
+/// Корректировка тренировки на сегодня, если тренер её предложил.
+final todayOverrideProvider = FutureProvider<WorkoutDayOverride?>((ref) {
+  return ref.watch(appDatabaseProvider).workoutPlans.overrideFor(todayKey());
+});
+
+List<WorkoutPlanEntry> _entriesFromOverride(WorkoutDayOverride override) {
+  final now = DateTime.now();
+  final entries = <WorkoutPlanEntry>[];
+  for (var index = 0; index < override.items.length; index++) {
+    final parsed = override.items[index];
+    final key = 'ov_${override.date}_$index';
+    final exercise = Exercise(
+      key: key,
+      name: parsed.name,
+      description: parsed.instructions,
+      kind: parsed.kind,
+      sets: parsed.sets,
+      targetReps: parsed.reps,
+      targetSeconds: parsed.seconds,
+      restSeconds: parsed.restSeconds,
+      isCustom: true,
+      updatedAt: now,
+    );
+    entries.add(
+      WorkoutPlanEntry(
+        item: WorkoutPlanItem(
+          programDay: override.programId,
+          exerciseKey: key,
+          position: index,
+          sets: parsed.sets,
+          targetReps: parsed.reps,
+          targetSeconds: parsed.seconds,
+          restSeconds: parsed.restSeconds,
+        ),
+        exercise: exercise,
+      ),
+    );
+  }
+  return entries;
 }
 
 final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
@@ -72,6 +118,19 @@ final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
       : await ref.watch(workoutPlanProvider(programDay).future);
 
   final names = await ref.watch(workoutProgramsProvider.future);
+
+  if (weekday == DateTime.now().weekday) {
+    final override = await ref.watch(todayOverrideProvider.future);
+    if (override != null && override.items.isNotEmpty) {
+      return SelectedWorkout(
+        day: day,
+        programDay: override.programId,
+        programName: names[override.programId],
+        entries: _entriesFromOverride(override),
+        overrideApplied: true,
+      );
+    }
+  }
 
   return SelectedWorkout(
     day: day,
@@ -282,6 +341,7 @@ class WorkoutActions {
     _ref.invalidate(workoutPlanProvider(programDay));
     _ref.invalidate(exerciseCatalogProvider);
     _ref.invalidate(selectedWorkoutProvider);
+    _ref.invalidate(todayOverrideProvider);
   }
 
   Future<void> restoreDefaults() async {
@@ -296,6 +356,7 @@ class WorkoutActions {
     await _ref.read(appDatabaseProvider).workoutPlans.renameProgram(id, name);
     _ref.invalidate(workoutProgramsProvider);
     _ref.invalidate(selectedWorkoutProvider);
+    _ref.invalidate(todayOverrideProvider);
   }
 
   Future<void> setCompleted(int programDay, {required bool completed}) async {

@@ -26,6 +26,43 @@ class ParsedExercise {
   String get targetLabel => kind == ExerciseKind.hold
       ? '$sets × ${seconds ?? 30} с'
       : '$sets × ${reps ?? 10}';
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'instructions': instructions,
+    'kind': kind.code,
+    'sets': sets,
+    'reps': reps,
+    'seconds': seconds,
+    'rest_seconds': restSeconds,
+  };
+
+  factory ParsedExercise.fromJson(Map<String, dynamic> json) {
+    final kindCode = json['kind']?.toString();
+    final kind = kindCode == 'hold' ? ExerciseKind.hold : ExerciseKind.reps;
+    int intOr(Object? value, int fallback) {
+      if (value is num) return value.toInt();
+      if (value is String) return int.tryParse(value) ?? fallback;
+      return fallback;
+    }
+
+    final sets = intOr(json['sets'], 3).clamp(1, 10);
+    final reps = intOr(json['reps'], 10).clamp(1, 100);
+    final seconds = intOr(json['seconds'], 30).clamp(5, 300);
+    final rest = intOr(json['rest_seconds'], 90).clamp(15, 300);
+
+    return ParsedExercise(
+      name: (json['name'] as String?)?.trim() ?? 'Упражнение',
+      instructions:
+          (json['instructions'] as String?)?.trim() ??
+          'Выполняйте в спокойном темпе, следите за техникой.',
+      kind: kind,
+      sets: sets,
+      reps: kind == ExerciseKind.reps ? reps : null,
+      seconds: kind == ExerciseKind.hold ? seconds : null,
+      restSeconds: rest,
+    );
+  }
 }
 
 /// Готовый план от тренера до сохранения в базу.

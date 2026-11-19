@@ -111,7 +111,8 @@ class ChatController extends AsyncNotifier<ChatState> {
       final assistant = await database.chat.insert(
         ChatMessage(
           role: ChatRole.assistant,
-          content: reply,
+          content: reply.text,
+          actions: reply.actions,
           createdAt: DateTime.now(),
         ),
       );
@@ -124,6 +125,22 @@ class ChatController extends AsyncNotifier<ChatState> {
         ChatState(messages: history, error: 'Не удалось ответить: $error'),
       );
     }
+  }
+
+  Future<void> markApplied(int messageId) async {
+    final current = state.asData?.value;
+    if (current == null) return;
+    await ref.read(appDatabaseProvider).chat.markActionsApplied(messageId);
+    state = AsyncData(
+      ChatState(
+        messages: [
+          for (final message in current.messages)
+            message.id == messageId
+                ? message.copyWith(actionsApplied: true)
+                : message,
+        ],
+      ),
+    );
   }
 
   Future<void> clear() async {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'coach_action.dart';
 import 'enums.dart';
 import 'map_codec.dart';
 
@@ -14,12 +15,18 @@ class ChatMessage {
     required this.role,
     required this.content,
     required this.createdAt,
+    this.actions = const [],
+    this.actionsApplied = false,
   });
 
   final int? id;
   final ChatRole role;
   final String content;
   final DateTime createdAt;
+
+  /// Предложенные тренером действия (вес, расписание, программа).
+  final List<CoachAction> actions;
+  final bool actionsApplied;
 
   bool get isUser => role == ChatRole.user;
 
@@ -28,12 +35,16 @@ class ChatMessage {
     ChatRole? role,
     String? content,
     DateTime? createdAt,
+    List<CoachAction>? actions,
+    bool? actionsApplied,
   }) {
     return ChatMessage(
       id: id ?? this.id,
       role: role ?? this.role,
       content: content ?? this.content,
       createdAt: createdAt ?? this.createdAt,
+      actions: actions ?? this.actions,
+      actionsApplied: actionsApplied ?? this.actionsApplied,
     );
   }
 
@@ -41,6 +52,8 @@ class ChatMessage {
     if (includeId && id != null) 'id': id,
     'role': role.code,
     'content': content,
+    'actions_json': CoachAction.encodeList(actions),
+    'actions_applied': actionsApplied ? 1 : 0,
     'created_at': dateToMs(createdAt),
   };
 
@@ -50,6 +63,8 @@ class ChatMessage {
       role: ChatRole.fromCode(stringOrNull(map['role'])),
       content: stringOrNull(map['content']) ?? '',
       createdAt: dateFrom(map['created_at']),
+      actions: CoachAction.decodeList(stringOrNull(map['actions_json'])),
+      actionsApplied: boolFrom(map['actions_applied']),
     );
   }
 
@@ -60,8 +75,17 @@ class ChatMessage {
           other.id == id &&
           other.role == role &&
           other.content == content &&
-          other.createdAt == createdAt;
+          other.createdAt == createdAt &&
+          other.actionsApplied == actionsApplied &&
+          listEquals(other.actions, actions);
 
   @override
-  int get hashCode => Object.hash(id, role, content, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    role,
+    content,
+    createdAt,
+    actionsApplied,
+    Object.hashAll(actions),
+  );
 }

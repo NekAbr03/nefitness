@@ -3,6 +3,8 @@ import 'package:sqflite/sqflite.dart';
 import '../../models/enums.dart';
 import '../../models/exercise.dart';
 import '../../models/workout_plan_item.dart';
+import '../../models/parsed_workout_plan.dart';
+import '../../models/workout_day_override.dart';
 import '../../models/workout_week_day.dart';
 import '../schema.dart';
 import '../tables.dart';
@@ -200,5 +202,42 @@ class WorkoutPlanDao {
       'name': trimmed,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> saveOverride(
+    String date,
+    int programId,
+    List<ParsedExercise> items,
+  ) async {
+    final override = WorkoutDayOverride(
+      date: date,
+      programId: programId,
+      items: items,
+      updatedAt: DateTime.now(),
+    );
+    await _db.insert(
+      Tables.workoutDayOverrides,
+      override.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<WorkoutDayOverride?> overrideFor(String date) async {
+    final rows = await _db.query(
+      Tables.workoutDayOverrides,
+      where: 'date = ?',
+      whereArgs: [date],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return WorkoutDayOverride.fromMap(rows.first);
+  }
+
+  Future<void> clearOverride(String date) async {
+    await _db.delete(
+      Tables.workoutDayOverrides,
+      where: 'date = ?',
+      whereArgs: [date],
+    );
   }
 }
