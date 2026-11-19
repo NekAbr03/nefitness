@@ -45,3 +45,6 @@ app.*.map.json
 /android/app/release
 # Android build output
 android/build/
+
+# OpenCode plugin deps
+.opencode/node_modules/
