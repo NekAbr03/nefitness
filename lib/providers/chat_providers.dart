@@ -6,6 +6,7 @@ import '../data/models/chat_message.dart';
 import '../data/models/enums.dart';
 import '../data/services/ai_food_parser.dart';
 import '../data/services/coach_context.dart';
+import '../data/services/coach_tools.dart';
 import 'app_providers.dart';
 import 'dashboard_providers.dart';
 import 'food_providers.dart';
@@ -107,13 +108,16 @@ class ChatController extends AsyncNotifier<ChatState> {
           ? history.sublist(history.length - 12)
           : history;
 
+      final toolbox = CoachToolbox(database);
       final reply = await ref
           .read(aiFoodParserProvider)
-          .chat(
+          .coachChat(
             settings: settings,
             apiKey: apiKey,
             context: context,
             history: trimmedHistory,
+            imageBytes: imageBytes,
+            executeTool: toolbox.run,
           );
 
       final assistant = await database.chat.insert(

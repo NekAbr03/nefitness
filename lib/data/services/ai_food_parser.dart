@@ -9,6 +9,7 @@ import '../models/food_product.dart';
 import '../models/nutrition_facts.dart';
 import '../models/chat_message.dart';
 import '../models/coach_action.dart';
+import 'coach_tools.dart';
 import '../models/parsed_meal.dart';
 import '../models/parsed_schedule.dart';
 import '../models/parsed_workout_plan.dart';
@@ -326,10 +327,33 @@ class AiFoodParser {
       content = _contentToText({'content': message['refusal']});
     }
 
+    final toolCalls = <_ToolCall>[];
+    if (message is Map<String, dynamic>) {
+      final rawCalls = message['tool_calls'];
+      if (rawCalls is List) {
+        for (final raw in rawCalls) {
+          if (raw is! Map) continue;
+          final function = raw['function'];
+          if (function is! Map) continue;
+          final name = function['name']?.toString();
+          final id = raw['id']?.toString();
+          if (name == null || id == null) continue;
+          toolCalls.add(
+            _ToolCall(
+              id: id,
+              name: name,
+              argumentsJson: function['arguments']?.toString() ?? '{}',
+            ),
+          );
+        }
+      }
+    }
+
     return _ChatReply(
       content: content,
       finishReason: finishReason,
       model: servedModel ?? payload['model']?.toString() ?? 'модель',
+      toolCalls: toolCalls,
     );
   }
 
@@ -673,6 +697,127 @@ $programDay из 4–6 упражнений.
     return result;
   }
 
+  /// Чат с tool-calling: модель может запрашивать данные инструментами.
+  ///
+  /// Если провайдер не поддерживает tools, автоматически откатываемся к
+  /// обычному чату с расширенным контекстом.
+  Future<CoachReply> coachChat({
+    required AppSettings settings,
+    required String apiKey,
+    required String context,
+    required List<ChatMessage> history,
+    required Future<String> Function(
+      String name,
+      Map<String, dynamic> arguments,
+    )
+    executeTool,
+    Uint8List? imageBytes,
+  }) async {
+    if (settings.textModelId.trim().isEmpty) {
+      throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+
+    final model = imageBytes == null
+        ? settings.textModelId.trim()
+        : (settings.visionModelId.trim().isEmpty
+              ? settings.textModelId.trim()
+              : settings.visionModelId.trim());
+
+    final messages = <Map<String, dynamic>>[
+      {'role': 'system', 'content': _chatSystemPrompt(context)},
+    ];
+    for (var index = 0; index < history.length; index++) {
+      final message = history[index];
+      final isLast = index == history.length - 1;
+      if (imageBytes != null && isLast && message.isUser) {
+        messages.add({
+          'role': message.role.code,
+          'content': [
+            {'type': 'text', 'text': message.content},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+              },
+            },
+          ],
+        });
+      } else {
+        messages.add({'role': message.role.code, 'content': message.content});
+      }
+    }
+
+    for (var round = 0; round < 3; round++) {
+      final _ChatReply reply;
+      try {
+        reply = await _postChat(
+          settings: settings,
+          apiKey: apiKey,
+          payload: {
+            'model': model,
+            'temperature': 0.5,
+            'max_tokens': 1600,
+            'tools': coachToolDefinitions,
+            'tool_choice': 'auto',
+            'messages': messages,
+          },
+        );
+      } on AiParserException catch (error) {
+        final status = error.statusCode;
+        final mentionsTools =
+            error.message.toLowerCase().contains('tool') ||
+            error.message.toLowerCase().contains('function');
+        if (status != null &&
+            (status == 400 || status == 404 || status == 422) &&
+            mentionsTools) {
+          return chat(
+            settings: settings,
+            apiKey: apiKey,
+            context: context,
+            history: history,
+            imageBytes: imageBytes,
+          );
+        }
+        rethrow;
+      }
+
+      if (reply.toolCalls.isEmpty) {
+        final text = reply.content.trim();
+        if (text.isEmpty) {
+          throw AiParserException(
+            'Модель ${reply.model} вернула пустой ответ '
+            '(finish_reason: ${reply.finishReason ?? 'нет'}).',
+          );
+        }
+        return _parseCoachReply(text);
+      }
+
+      messages.add({
+        'role': 'assistant',
+        'content': reply.content.isEmpty ? null : reply.content,
+        'tool_calls': [
+          for (final call in reply.toolCalls)
+            {
+              'id': call.id,
+              'type': 'function',
+              'function': {'name': call.name, 'arguments': call.argumentsJson},
+            },
+        ],
+      });
+
+      for (final call in reply.toolCalls) {
+        final result = await executeTool(call.name, call.arguments);
+        messages.add({
+          'role': 'tool',
+          'tool_call_id': call.id,
+          'content': result,
+        });
+      }
+    }
+
+    throw AiParserException('Тренер слишком долго запрашивал данные.');
+  }
+
   /// Диалог с тренером: контекст уже собран приложением.
   Future<CoachReply> chat({
     required AppSettings settings,
@@ -774,6 +919,10 @@ $programDay из 4–6 упражнений.
 {"type":"update_today","date":"2026-11-19","program":1,"items":[...]}
 5. Заметка/рекомендация к тренировке (видна на экране тренировок):
 {"type":"set_workout_note","date":"2026-11-19","text":"сегодня сократить объём"}
+6. Цели, профиль и рабочее окно (любые поля можно опускать):
+{"type":"update_profile","target_deficit_kcal":450,"protein_g_per_kg":1.9,
+ "activity_factor":1.45,"height_cm":180,"birth_year":1996,
+ "work_start_hour":10,"work_end_hour":22,"work_pattern":"five_two"}
 
 Правила:
 - Учитывай рабочее окно и формат работы из контекста: тренировки ставь вне
@@ -781,6 +930,10 @@ $programDay из 4–6 упражнений.
 - Не ограничивайся выходными: если график 5/2, можно ставить короткие
   тренировки в будни вечером, если это разумно.
 - Учитывай сон и бережное отношение к колену (без прыжков и глубоких приседаний).
+- Цели и профиль меняй только по просьбе; объясни, почему предлагаешь
+  новые значения. work_pattern: "shift", "five_two" или "free".
+- Можешь запрашивать данные инструментами (замеры, питание, сон, тренировки,
+  график смен, продукты) — используй их, если в контексте не хватает деталей.
 - Если пользователь просто спрашивает — "actions": [].
 - В reply кратко объясни, что предлагаешь и почему.
 
@@ -1154,9 +1307,35 @@ class _ChatReply {
     required this.content,
     required this.model,
     this.finishReason,
+    this.toolCalls = const [],
   });
 
   final String content;
   final String model;
   final String? finishReason;
+  final List<_ToolCall> toolCalls;
+}
+
+class _ToolCall {
+  const _ToolCall({
+    required this.id,
+    required this.name,
+    required this.argumentsJson,
+  });
+
+  final String id;
+  final String name;
+  final String argumentsJson;
+
+  Map<String, dynamic> get arguments {
+    if (argumentsJson.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(argumentsJson);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return decoded.cast<String, dynamic>();
+    } catch (_) {
+      // Модель иногда присылает невалидный JSON — инструмент получит пустые args.
+    }
+    return const {};
+  }
 }

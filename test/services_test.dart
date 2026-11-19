@@ -823,4 +823,128 @@ void main() {
       expect(item.targetLabel, contains('мин'));
     });
   });
+
+  group('Инструменты тренера', () {
+    final settings = AppSettings.defaults().copyWith(
+      baseUrl: 'https://example.test/v1',
+      textModelId: 'coach-model',
+    );
+
+    ChatMessage userMessage() => ChatMessage(
+      role: ChatRole.user,
+      content: 'Покажи мои замеры',
+      createdAt: DateTime(2026, 11, 19),
+    );
+
+    test('выполняет tool_call и присылает результат обратно модели', () async {
+      var calls = 0;
+      var executed = '';
+      final client = MockClient((request) async {
+        calls++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (calls == 1) {
+          expect(body['tools'], isA<List<dynamic>>());
+          expect((body['tools'] as List).isNotEmpty, isTrue);
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'content': null,
+                    'tool_calls': [
+                      {
+                        'id': 'call_1',
+                        'type': 'function',
+                        'function': {
+                          'name': 'get_measurements',
+                          'arguments': '{"limit":3}',
+                        },
+                      },
+                    ],
+                  },
+                  'finish_reason': 'tool_calls',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+
+        final messages = body['messages'] as List<dynamic>;
+        expect(
+          messages.any((message) => (message as Map)['role'] == 'tool'),
+          isTrue,
+        );
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': '{"reply":"Вот ваши замеры.","actions":[]}',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final reply = await AiFoodParser(client: client).coachChat(
+        settings: settings,
+        apiKey: 'secret',
+        context: 'контекст',
+        history: [userMessage()],
+        executeTool: (name, arguments) async {
+          executed = name;
+          return '{"items":[]}';
+        },
+      );
+
+      expect(executed, 'get_measurements');
+      expect(calls, 2);
+      expect(reply.text, contains('Вот ваши замеры'));
+    });
+
+    test('откатывается к чату без tools, если провайдер их не умеет', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'error': {'message': 'tools are not supported'},
+            }),
+            400,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        expect(body.containsKey('tools'), isFalse);
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '**Ок**, вот ответ без инструментов.'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final reply = await AiFoodParser(client: client).coachChat(
+        settings: settings,
+        apiKey: 'secret',
+        context: 'контекст',
+        history: [userMessage()],
+        executeTool: (name, arguments) async => '{}',
+      );
+
+      expect(calls, 2);
+      expect(reply.text, contains('без инструментов'));
+    });
+  });
 }

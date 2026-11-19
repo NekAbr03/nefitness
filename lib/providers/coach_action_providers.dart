@@ -4,9 +4,11 @@ import '../core/day_key.dart';
 import '../data/models/coach_action.dart';
 import '../data/models/enums.dart';
 import '../data/models/measurement.dart';
+import '../data/models/user_profile.dart';
 import '../data/models/parsed_workout_plan.dart';
 import 'app_providers.dart';
 import 'chat_providers.dart';
+import 'settings_providers.dart';
 import 'dashboard_providers.dart';
 import 'workout_providers.dart';
 
@@ -38,6 +40,8 @@ class CoachActions {
         return _updateToday(action);
       case 'set_workout_note':
         return _setWorkoutNote(action);
+      case 'update_profile':
+        return _updateProfile(action);
       default:
         throw StateError('Неизвестное действие: ${action.type}');
     }
@@ -150,5 +154,88 @@ class CoachActions {
     await _ref.read(appDatabaseProvider).workoutPlans.saveCoachNote(day, text);
     _ref.invalidate(todayCoachNoteProvider);
     return 'Рекомендация добавлена к тренировке';
+  }
+
+  Future<String> _updateProfile(CoachAction action) async {
+    final database = _ref.read(appDatabaseProvider);
+    final profile = await database.profile.ensure(UserProfile.initial);
+    final settings = await database.settings.getOrCreate();
+    final changed = <String>[];
+
+    var nextProfile = profile;
+    final deficit = _toInt(action.data['target_deficit_kcal']);
+    if (deficit != null && deficit >= 0 && deficit <= 1500) {
+      nextProfile = nextProfile.copyWith(targetDeficitKcal: deficit);
+      changed.add('дефицит $deficit ккал');
+    }
+
+    final protein = _toDouble(action.data['protein_g_per_kg']);
+    if (protein != null && protein >= 0.8 && protein <= 3.5) {
+      nextProfile = nextProfile.copyWith(proteinGPerKg: protein);
+      changed.add('белок ${protein.toStringAsFixed(1)} г/кг');
+    }
+
+    final activity = _toDouble(action.data['activity_factor']);
+    if (activity != null && activity >= 1.0 && activity <= 2.2) {
+      nextProfile = nextProfile.copyWith(activityFactor: activity);
+      changed.add('активность ${activity.toStringAsFixed(2)}');
+    }
+
+    final height = _toDouble(action.data['height_cm']);
+    if (height != null && height >= 100 && height <= 250) {
+      nextProfile = nextProfile.copyWith(heightCm: height);
+      changed.add('рост ${height.round()} см');
+    }
+
+    final birthYear = _toInt(action.data['birth_year']);
+    if (birthYear != null &&
+        birthYear >= 1900 &&
+        birthYear <= DateTime.now().year - 10) {
+      nextProfile = nextProfile.copyWith(birthYear: birthYear);
+      changed.add('год рождения $birthYear');
+    }
+
+    if (changed.isNotEmpty) {
+      await database.profile.save(
+        nextProfile.copyWith(updatedAt: DateTime.now()),
+      );
+    }
+
+    var nextSettings = settings;
+    final workStart = _toInt(action.data['work_start_hour']);
+    final workEnd = _toInt(action.data['work_end_hour']);
+    if (workStart != null &&
+        workEnd != null &&
+        workStart >= 0 &&
+        workStart < workEnd &&
+        workEnd <= 24) {
+      nextSettings = nextSettings.copyWith(
+        workStartHour: workStart,
+        workEndHour: workEnd,
+      );
+      changed.add('работа $workStart:00–$workEnd:00');
+    }
+
+    final patternRaw = action.data['work_pattern']?.toString();
+    if (patternRaw != null && patternRaw.isNotEmpty) {
+      final pattern = WorkPattern.fromCode(patternRaw);
+      nextSettings = nextSettings.copyWith(workPattern: pattern);
+      changed.add('формат ${pattern.label.toLowerCase()}');
+    }
+
+    if (!identical(nextSettings, settings)) {
+      await database.settings.save(
+        nextSettings.copyWith(updatedAt: DateTime.now()),
+      );
+    }
+
+    if (changed.isEmpty) {
+      throw StateError('В действии нет корректных полей профиля');
+    }
+
+    _ref.invalidate(dashboardProvider);
+    _ref.invalidate(profileControllerProvider);
+    _ref.invalidate(settingsControllerProvider);
+    return 'Обновлено: ${changed.join(', ')}';
   }
 }
