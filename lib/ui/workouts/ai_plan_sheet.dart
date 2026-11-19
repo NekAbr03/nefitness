@@ -140,6 +140,10 @@ class _AiPlanSheetState extends ConsumerState<_AiPlanSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final plan = _plan;
+    final names =
+        ref.watch(workoutProgramsProvider).asData?.value ??
+        const <int, String>{};
+    final programName = names[widget.programDay] ?? 'программа';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,7 +154,7 @@ class _AiPlanSheetState extends ConsumerState<_AiPlanSheet> {
             children: [
               Expanded(
                 child: Text(
-                  'План с тренером · день ${widget.programDay}',
+                  'План с тренером · $programName',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

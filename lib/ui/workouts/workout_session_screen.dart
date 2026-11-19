@@ -13,9 +13,11 @@ class WorkoutSessionScreen extends ConsumerStatefulWidget {
     super.key,
     required this.programDay,
     required this.entries,
+    this.programName,
   });
 
   final int programDay;
+  final String? programName;
   final List<WorkoutPlanEntry> entries;
 
   @override
@@ -237,7 +239,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('День ${widget.programDay}'),
+        title: Text(widget.programName ?? 'Тренировка'),
         leading: IconButton(
           tooltip: 'Выйти',
           onPressed: _confirmExit,

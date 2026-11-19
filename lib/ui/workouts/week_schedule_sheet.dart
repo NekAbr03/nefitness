@@ -61,6 +61,59 @@ class _WeekScheduleSheetState extends ConsumerState<_WeekScheduleSheet> {
     setState(() => _local = next);
   }
 
+  Future<void> _renamePrograms(String first, String second) async {
+    final firstController = TextEditingController(text: first);
+    final secondController = TextEditingController(text: second);
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Названия программ'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: firstController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Программа 1'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: secondController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Программа 2'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != true || !mounted) {
+      firstController.dispose();
+      secondController.dispose();
+      return;
+    }
+
+    await ref
+        .read(workoutActionsProvider)
+        .renameProgram(1, firstController.text);
+    await ref
+        .read(workoutActionsProvider)
+        .renameProgram(2, secondController.text);
+    firstController.dispose();
+    secondController.dispose();
+  }
+
   Future<void> _askCoach() async {
     final settings = ref.read(settingsControllerProvider).asData?.value;
     final apiKey = ref.read(apiKeyControllerProvider).asData?.value;
@@ -144,6 +197,11 @@ class _WeekScheduleSheetState extends ConsumerState<_WeekScheduleSheet> {
     final weekAsync = ref.watch(workoutWeekProvider);
     final week = weekAsync.asData?.value ?? const <WorkoutWeekDay>[];
     final days = _days(week);
+    final names =
+        ref.watch(workoutProgramsProvider).asData?.value ??
+        const <int, String>{};
+    final firstName = names[1] ?? 'Программа 1';
+    final secondName = names[2] ?? 'Программа 2';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,21 +253,46 @@ class _WeekScheduleSheetState extends ConsumerState<_WeekScheduleSheet> {
                         ),
                       ),
                       Expanded(
-                        child: SegmentedButton<int?>(
-                          segments: const [
-                            ButtonSegment(value: null, label: Text('Отдых')),
-                            ButtonSegment(value: 1, label: Text('День 1')),
-                            ButtonSegment(value: 2, label: Text('День 2')),
+                        child: DropdownButtonFormField<int?>(
+                          initialValue: days[weekday],
+                          isDense: true,
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('Отдых'),
+                            ),
+                            DropdownMenuItem<int?>(
+                              value: 1,
+                              child: Text(
+                                firstName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            DropdownMenuItem<int?>(
+                              value: 2,
+                              child: Text(
+                                secondName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
-                          selected: {days[weekday]},
-                          showSelectedIcon: false,
-                          onSelectionChanged: (values) =>
-                              _setDay(weekday, values.first),
+                          onChanged: (value) => _setDay(weekday, value),
                         ),
                       ),
                     ],
                   ),
                 ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _renamePrograms(firstName, secondName),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Переименовать программы'),
+                ),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _constraints,

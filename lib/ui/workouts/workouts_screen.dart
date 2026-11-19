@@ -20,6 +20,9 @@ class WorkoutsScreen extends ConsumerWidget {
     final week = ref.watch(workoutWeekProvider).asData?.value ?? const [];
     final selected = ref.watch(selectedWorkoutProvider);
     final programDay = selected.asData?.value.programDay;
+    final programNames =
+        ref.watch(workoutProgramsProvider).asData?.value ??
+        const <int, String>{};
     final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 
@@ -70,6 +73,8 @@ class WorkoutsScreen extends ConsumerWidget {
                   return _RestDay(
                     weekday: value.day?.shortLabel ?? '',
                     note: value.day?.note,
+                    firstName: programNames[1] ?? 'Программа 1',
+                    secondName: programNames[2] ?? 'Программа 2',
                     onStart: (day) => _startExtra(context, ref, day),
                     onSchedule: () => showWeekScheduleSheet(context),
                   );
@@ -79,7 +84,7 @@ class WorkoutsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                   children: [
                     Text(
-                      'День ${value.programDay} · ${value.entries.length} упражнений',
+                      '${value.programName ?? 'Программа'} · ${value.entries.length} упражнений',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -147,7 +152,12 @@ class WorkoutsScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: FloatingActionButton.extended(
                 heroTag: 'start-workout',
-                onPressed: () => _startWorkout(context, programDay, entries),
+                onPressed: () => _startWorkout(
+                  context,
+                  programDay,
+                  entries,
+                  programNames[programDay],
+                ),
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Начать'),
               ),
@@ -170,7 +180,8 @@ class WorkoutsScreen extends ConsumerWidget {
       await showAiPlanSheet(context, programDay: programDay);
       return;
     }
-    await _startWorkout(context, programDay, entries);
+    final name = ref.read(workoutProgramsProvider).asData?.value[programDay];
+    await _startWorkout(context, programDay, entries, name);
   }
 
   Future<void> _addExercise(
@@ -256,11 +267,15 @@ class WorkoutsScreen extends ConsumerWidget {
     BuildContext context,
     int programDay,
     List<WorkoutPlanEntry> entries,
+    String? programName,
   ) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            WorkoutSessionScreen(programDay: programDay, entries: entries),
+        builder: (_) => WorkoutSessionScreen(
+          programDay: programDay,
+          programName: programName,
+          entries: entries,
+        ),
       ),
     );
   }
@@ -339,12 +354,16 @@ class _RestDay extends StatelessWidget {
   const _RestDay({
     required this.weekday,
     required this.note,
+    required this.firstName,
+    required this.secondName,
     required this.onStart,
     required this.onSchedule,
   });
 
   final String weekday;
   final String? note;
+  final String firstName;
+  final String secondName;
   final ValueChanged<int> onStart;
   final VoidCallback onSchedule;
 
@@ -374,8 +393,8 @@ class _RestDay extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Восстановление — часть плана. Если чувствуете силы, можно '
-                  'потренироваться вне графика.',
+                  'Восстановление — часть плана. Если чувствуете силы, '
+                  'можно потренироваться вне графика.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -397,14 +416,22 @@ class _RestDay extends StatelessWidget {
                     Expanded(
                       child: FilledButton.tonal(
                         onPressed: () => onStart(1),
-                        child: const Text('День 1'),
+                        child: Text(
+                          firstName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.tonal(
                         onPressed: () => onStart(2),
-                        child: const Text('День 2'),
+                        child: Text(
+                          secondName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ],

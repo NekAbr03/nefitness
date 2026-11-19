@@ -341,6 +341,12 @@ void main() {
 
     await db.workoutPlans.saveWeekday(3, 2);
     expect((await db.workoutPlans.forWeekday(3))?.programDay, 2);
+
+    final names = await db.workoutPlans.programNames();
+    expect(names[1], 'Верх и кор');
+    expect(names[2], 'Тяга и низ');
+    await db.workoutPlans.renameProgram(1, 'Push');
+    expect((await db.workoutPlans.programNames())[1], 'Push');
   });
 
   test('агрегированная статистика и транзакция доступны', () async {
