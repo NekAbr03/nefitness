@@ -39,7 +39,11 @@ class ParsedExercise {
 
   factory ParsedExercise.fromJson(Map<String, dynamic> json) {
     final kindCode = json['kind']?.toString();
-    final kind = kindCode == 'hold' ? ExerciseKind.hold : ExerciseKind.reps;
+    final kind = switch (kindCode) {
+      'hold' => ExerciseKind.hold,
+      'warmup' => ExerciseKind.warmup,
+      _ => ExerciseKind.reps,
+    };
     int intOr(Object? value, int fallback) {
       if (value is num) return value.toInt();
       if (value is String) return int.tryParse(value) ?? fallback;
@@ -59,7 +63,7 @@ class ParsedExercise {
       kind: kind,
       sets: sets,
       reps: kind == ExerciseKind.reps ? reps : null,
-      seconds: kind == ExerciseKind.hold ? seconds : null,
+      seconds: kind == ExerciseKind.reps ? null : seconds,
       restSeconds: rest,
     );
   }

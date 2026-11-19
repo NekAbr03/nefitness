@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'enums.dart';
 import 'exercise.dart';
 import 'map_codec.dart';
 
@@ -113,8 +114,13 @@ class WorkoutPlanEntry {
   final Exercise exercise;
 
   String get targetLabel {
-    if (exercise.kind.name == 'hold') {
-      return '${item.sets} × ${item.targetSeconds ?? exercise.targetSeconds ?? 30} с';
+    final seconds = item.targetSeconds ?? exercise.targetSeconds ?? 30;
+    if (exercise.kind == ExerciseKind.warmup) {
+      final minutes = (seconds / 60).ceil();
+      return 'разминка · $minutes мин';
+    }
+    if (exercise.kind == ExerciseKind.hold) {
+      return '${item.sets} × $seconds с';
     }
     return '${item.sets} × ${item.targetReps ?? exercise.targetReps ?? 10}';
   }

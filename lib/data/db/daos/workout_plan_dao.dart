@@ -240,4 +240,27 @@ class WorkoutPlanDao {
       whereArgs: [date],
     );
   }
+
+  Future<void> saveCoachNote(String date, String text) async {
+    await _db.insert(Tables.coachNotes, {
+      'date': date,
+      'text': text,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<String?> coachNoteFor(String date) async {
+    final rows = await _db.query(
+      Tables.coachNotes,
+      where: 'date = ?',
+      whereArgs: [date],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['text'] as String?;
+  }
+
+  Future<void> clearCoachNote(String date) async {
+    await _db.delete(Tables.coachNotes, where: 'date = ?', whereArgs: [date]);
+  }
 }

@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,6 +26,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  Uint8List? _image;
 
   static const List<String> _quickPrompts = [
     'Адаптируй тренировку под сегодняшний сон',
@@ -49,11 +55,76 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
-    if (text.isEmpty) return;
+    final image = _image;
+    if (text.isEmpty && image == null) return;
     _input.clear();
+    setState(() => _image = null);
     FocusScope.of(context).unfocus();
-    await ref.read(chatControllerProvider.notifier).send(text);
+    await ref
+        .read(chatControllerProvider.notifier)
+        .send(text, imageBytes: image);
     _scrollToBottom();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Нет доступа к камере')));
+        }
+        return;
+      }
+    }
+
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 2000,
+      imageQuality: 90,
+    );
+    if (file == null) return;
+
+    final bytes =
+        await FlutterImageCompress.compressWithFile(
+          file.path,
+          minWidth: 1280,
+          minHeight: 1280,
+          quality: 72,
+          format: CompressFormat.jpeg,
+        ) ??
+        await file.readAsBytes();
+
+    if (!mounted) return;
+    setState(() => _image = bytes);
+  }
+
+  Future<void> _showAttachSheet() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Сделать фото'),
+              onTap: () => Navigator.of(context).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Выбрать из галереи'),
+              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) {
+      await _pickImage(source);
+    }
   }
 
   Future<void> _retry() async {
@@ -167,7 +238,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (!providerReady)
             _SetupBanner(
               onOpenSettings: () =>
-                  ref.read(selectedTabProvider.notifier).select(3),
+                  ref.read(selectedTabProvider.notifier).select(4),
             ),
           Padding(
             padding: EdgeInsets.only(bottom: bottomInset),
@@ -189,11 +260,47 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                   ),
                 ),
+                if (_image != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.memory(
+                            _image!,
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Фото прикреплено — тренер учтёт его в ответе',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Убрать фото',
+                          onPressed: () => setState(() => _image = null),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      IconButton(
+                        tooltip: 'Прикрепить фото',
+                        onPressed: sending ? null : _showAttachSheet,
+                        icon: const Icon(Icons.attach_file),
+                      ),
                       Expanded(
                         child: TextField(
                           controller: _input,

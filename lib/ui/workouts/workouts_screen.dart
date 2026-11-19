@@ -25,6 +25,7 @@ class WorkoutsScreen extends ConsumerWidget {
         ref.watch(workoutProgramsProvider).asData?.value ??
         const <int, String>{};
     final todayState = ref.watch(todayWorkoutStateProvider).asData?.value;
+    final coachNote = ref.watch(todayCoachNoteProvider).asData?.value;
     final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 
@@ -165,27 +166,81 @@ class WorkoutsScreen extends ConsumerWidget {
                             ref.read(workoutActionsProvider).restoreDefaults(),
                       )
                     else ...[
+                      if (coachNote != null && coachNote.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.tips_and_updates_outlined,
+                                  size: 18,
+                                  color: theme.colorScheme.onPrimaryContainer,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Тренер: $coachNote',
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: theme
+                                              .colorScheme
+                                              .onPrimaryContainer,
+                                        ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Убрать рекомендацию',
+                                  onPressed: () async {
+                                    await ref
+                                        .read(appDatabaseProvider)
+                                        .workoutPlans
+                                        .clearCoachNote(todayKey());
+                                    ref.invalidate(todayCoachNoteProvider);
+                                  },
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      const _WarmupStrip(),
+                      const SizedBox(height: 8),
                       for (var index = 0; index < value.entries.length; index++)
-                        _PlanCard(
-                          entry: value.entries[index],
-                          index: index,
-                          total: value.entries.length,
-                          onEdit: () => _editEntry(
-                            context,
-                            ref,
-                            value.programDay!,
-                            value.entries[index],
-                          ),
-                          onDelete: () => _deleteEntry(
-                            context,
-                            ref,
-                            value.programDay!,
-                            index,
-                            value.entries[index],
-                          ),
-                          onMove: (delta) => ref
-                              .read(workoutActionsProvider)
-                              .move(value.programDay!, index, delta),
+                        Column(
+                          children: [
+                            _PlanCard(
+                              entry: value.entries[index],
+                              index: index,
+                              total: value.entries.length,
+                              onEdit: () => _editEntry(
+                                context,
+                                ref,
+                                value.programDay!,
+                                value.entries[index],
+                              ),
+                              onDelete: () => _deleteEntry(
+                                context,
+                                ref,
+                                value.programDay!,
+                                index,
+                                value.entries[index],
+                              ),
+                              onMove: (delta) => ref
+                                  .read(workoutActionsProvider)
+                                  .move(value.programDay!, index, delta),
+                            ),
+                            if (index < value.entries.length - 1)
+                              _RestMarker(
+                                seconds: value.entries[index].item.restSeconds,
+                              ),
+                          ],
                         ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
@@ -631,6 +686,71 @@ class _RestDay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WarmupStrip extends StatelessWidget {
+  const _WarmupStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.self_improvement,
+            size: 18,
+            color: scheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Разминка · 5 мин — суставы, запястья, плечи',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestMarker extends StatelessWidget {
+  const _RestMarker({required this.seconds});
+
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'перерыв $seconds с',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+        ],
+      ),
     );
   }
 }

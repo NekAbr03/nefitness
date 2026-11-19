@@ -431,3 +431,22 @@ Future<void> upgradeToV7(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 8: заметки тренера к конкретному дню тренировки.
+const List<String> kSchemaV8 = <String>[
+  '''
+  CREATE TABLE ${Tables.coachNotes} (
+    date TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )
+  ''',
+];
+
+Future<void> upgradeToV8(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in kSchemaV8) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+}

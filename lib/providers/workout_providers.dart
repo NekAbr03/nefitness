@@ -66,6 +66,11 @@ class SelectedWorkout {
   bool get isRest => programDay == null;
 }
 
+/// Заметка тренера к сегодняшней тренировке.
+final todayCoachNoteProvider = FutureProvider<String?>((ref) {
+  return ref.watch(appDatabaseProvider).workoutPlans.coachNoteFor(todayKey());
+});
+
 /// Корректировка тренировки на сегодня, если тренер её предложил.
 final todayOverrideProvider = FutureProvider<WorkoutDayOverride?>((ref) {
   return ref.watch(appDatabaseProvider).workoutPlans.overrideFor(todayKey());

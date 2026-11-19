@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/chat_message.dart';
@@ -42,9 +44,12 @@ class ChatController extends AsyncNotifier<ChatState> {
     return ChatState(messages: messages);
   }
 
-  Future<void> send(String text) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+  Future<void> send(String text, {Uint8List? imageBytes}) async {
+    var trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      if (imageBytes == null) return;
+      trimmed = 'Что на фото?';
+    }
 
     final current = state.asData?.value;
     if (current == null || current.sending) return;
@@ -62,7 +67,7 @@ class ChatController extends AsyncNotifier<ChatState> {
 
     final withUser = [...current.messages, userMessage];
     state = AsyncData(ChatState(messages: withUser, sending: true));
-    await _request(withUser);
+    await _request(withUser, imageBytes: imageBytes);
   }
 
   /// Повторяет последний запрос без дублирования сообщения пользователя.
@@ -73,7 +78,10 @@ class ChatController extends AsyncNotifier<ChatState> {
     await _request(current.messages);
   }
 
-  Future<void> _request(List<ChatMessage> history) async {
+  Future<void> _request(
+    List<ChatMessage> history, {
+    Uint8List? imageBytes,
+  }) async {
     final database = ref.read(appDatabaseProvider);
 
     try {

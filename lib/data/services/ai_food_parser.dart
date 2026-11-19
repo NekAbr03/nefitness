@@ -612,11 +612,14 @@ $programDay из 4–6 упражнений.
 }
 
 Правила:
-1. kind: "reps" для повторов, "hold" для удержаний (планка, стойка).
-2. Для reps заполняй reps, для hold — seconds; лишнее поле не добавляй.
-3. sets 2–5, rest_seconds 30–180.
-4. Инструкции — на русском, кратко и по делу, с бережным отношением к колену.
-5. Без оборудования, кроме пола, стены и турника.
+1. kind: "reps" для повторов, "hold" для удержаний (планка, стойка),
+   "warmup" для разминки.
+2. Первым упражнением всегда добавляй разминку: kind "warmup", sets 1,
+   seconds 300, rest_seconds 30, короткая инструкция (суставы, запястья, плечи).
+3. Для reps заполняй reps, для hold — seconds; лишнее поле не добавляй.
+4. sets 2–5, rest_seconds 30–180.
+5. Инструкции — на русском, кратко и по делу, с бережным отношением к колену.
+6. Без оборудования, кроме пола, стены и турника.
 ''';
 
   ParsedSchedule _parseScheduleAnswer(String raw) {
@@ -676,23 +679,50 @@ $programDay из 4–6 упражнений.
     required String apiKey,
     required String context,
     required List<ChatMessage> history,
+    Uint8List? imageBytes,
   }) async {
     if (settings.textModelId.trim().isEmpty) {
       throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+
+    final model = imageBytes == null
+        ? settings.textModelId.trim()
+        : (settings.visionModelId.trim().isEmpty
+              ? settings.textModelId.trim()
+              : settings.visionModelId.trim());
+
+    final messages = <Map<String, dynamic>>[
+      {'role': 'system', 'content': _chatSystemPrompt(context)},
+    ];
+    for (var index = 0; index < history.length; index++) {
+      final message = history[index];
+      final isLast = index == history.length - 1;
+      if (imageBytes != null && isLast && message.isUser) {
+        messages.add({
+          'role': message.role.code,
+          'content': [
+            {'type': 'text', 'text': message.content},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+              },
+            },
+          ],
+        });
+      } else {
+        messages.add({'role': message.role.code, 'content': message.content});
+      }
     }
 
     final reply = await _postChat(
       settings: settings,
       apiKey: apiKey,
       payload: {
-        'model': settings.textModelId.trim(),
+        'model': model,
         'temperature': 0.5,
         'max_tokens': 1400,
-        'messages': [
-          {'role': 'system', 'content': _chatSystemPrompt(context)},
-          for (final message in history)
-            {'role': message.role.code, 'content': message.content},
-        ],
+        'messages': messages,
       },
     );
 
@@ -742,6 +772,8 @@ $programDay из 4–6 упражнений.
 {"type":"update_program","program":1,"items":[{"name":"Отжимания","kind":"reps","sets":3,"reps":12,"rest_seconds":90,"instructions":"техника"}]}
 4. Скорректировать только сегодняшнюю тренировку (не меняя будущие):
 {"type":"update_today","date":"2026-11-19","program":1,"items":[...]}
+5. Заметка/рекомендация к тренировке (видна на экране тренировок):
+{"type":"set_workout_note","date":"2026-11-19","text":"сегодня сократить объём"}
 
 Правила:
 - Учитывай рабочее окно и формат работы из контекста: тренировки ставь вне

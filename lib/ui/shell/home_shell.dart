@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/shell_providers.dart';
 import '../chat/chat_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../progress/progress_screen.dart';
 import '../settings/settings_screen.dart';
 import '../workouts/workouts_screen.dart';
 
@@ -24,6 +25,7 @@ class HomeShell extends ConsumerWidget {
         children: const [
           DashboardScreen(),
           WorkoutsScreen(),
+          ProgressScreen(),
           ChatScreen(),
           SettingsScreen(),
         ],
@@ -74,20 +76,28 @@ class HomeShell extends ConsumerWidget {
                             ref.read(selectedTabProvider.notifier).select(1),
                       ),
                       _NavItem(
-                        icon: Icons.psychology_outlined,
-                        selectedIcon: Icons.psychology,
-                        label: 'Тренер',
+                        icon: Icons.insights_outlined,
+                        selectedIcon: Icons.insights,
+                        label: 'Прогресс',
                         selected: index == 2,
                         onTap: () =>
                             ref.read(selectedTabProvider.notifier).select(2),
                       ),
                       _NavItem(
-                        icon: Icons.tune_outlined,
-                        selectedIcon: Icons.tune,
-                        label: 'Настройки',
+                        icon: Icons.psychology_outlined,
+                        selectedIcon: Icons.psychology,
+                        label: 'Тренер',
                         selected: index == 3,
                         onTap: () =>
                             ref.read(selectedTabProvider.notifier).select(3),
+                      ),
+                      _NavItem(
+                        icon: Icons.tune_outlined,
+                        selectedIcon: Icons.tune,
+                        label: 'Настройки',
+                        selected: index == 4,
+                        onTap: () =>
+                            ref.read(selectedTabProvider.notifier).select(4),
                       ),
                     ],
                   ),
@@ -130,7 +140,7 @@ class _NavItem extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           padding: EdgeInsets.symmetric(
-            horizontal: selected ? 16 : 12,
+            horizontal: selected ? 12 : 9,
             vertical: 10,
           ),
           decoration: BoxDecoration(
@@ -142,7 +152,7 @@ class _NavItem extends StatelessWidget {
             children: [
               Icon(
                 selected ? selectedIcon : icon,
-                size: 22,
+                size: 20,
                 color: selected
                     ? scheme.onPrimaryContainer
                     : scheme.onSurfaceVariant,
@@ -155,7 +165,7 @@ class _NavItem extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 8),
                         child: Text(
                           label,
-                          style: theme.textTheme.labelLarge?.copyWith(
+                          style: theme.textTheme.labelMedium?.copyWith(
                             color: scheme.onPrimaryContainer,
                             fontWeight: FontWeight.w600,
                           ),

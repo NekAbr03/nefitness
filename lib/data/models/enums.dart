@@ -175,7 +175,8 @@ enum ChatRole {
 /// Тип упражнения в домашней программе: повторы или удержание по времени.
 enum ExerciseKind {
   reps('reps'),
-  hold('hold');
+  hold('hold'),
+  warmup('warmup');
 
   const ExerciseKind(this.code);
 

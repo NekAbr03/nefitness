@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/energy.dart';
 import '../data/models/dashboard_data.dart';
+import '../data/models/measurement.dart';
 import '../data/services/health_service.dart';
 import '../providers/app_providers.dart';
 import '../providers/settings_providers.dart';
@@ -83,4 +84,9 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     inDeficitCorridor: inCorridor,
     proteinTargetG: proteinTarget,
   );
+});
+
+/// История замеров для экрана прогресса.
+final measurementsProvider = FutureProvider<List<Measurement>>((ref) {
+  return ref.watch(appDatabaseProvider).measurements.recent(limit: 120);
 });

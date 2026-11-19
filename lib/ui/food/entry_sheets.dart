@@ -617,6 +617,7 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
             ),
           );
       ref.invalidate(dashboardProvider);
+      ref.invalidate(measurementsProvider);
       navigator.pop();
       messenger.showSnackBar(
         SnackBar(content: Text('Вес ${formatWeight(weight)} кг сохранён')),

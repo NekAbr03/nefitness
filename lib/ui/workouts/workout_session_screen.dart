@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/exercise_log.dart';
+import '../../data/models/enums.dart';
 import '../../data/models/workout_plan_item.dart';
 import '../../providers/app_providers.dart';
 
@@ -272,7 +273,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     }
 
     final progress = _totalSets == 0 ? 0.0 : _completedSets / _totalSets;
-    final isHold = entry.exercise.kind.name == 'hold';
+    final isHold = entry.exercise.kind != ExerciseKind.reps;
     final resting = _restLeft > 0;
 
     return ListView(

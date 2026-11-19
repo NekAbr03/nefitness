@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,8 +13,13 @@ import '../../data/models/app_settings.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/user_profile.dart';
 import '../../data/services/ai_food_parser.dart';
+import '../../data/services/backup_service.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/chat_providers.dart';
+import '../../providers/dashboard_providers.dart';
 import '../../providers/discovery_providers.dart';
 import '../../providers/food_providers.dart';
+import '../../providers/workout_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../schedule/schedule_import_sheet.dart';
@@ -421,6 +430,92 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     }
   }
 
+  Future<void> _exportBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await BackupService(
+        ref.read(appDatabaseProvider),
+      ).exportToFile();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: 'neFitness backup',
+          text: 'Полный бэкап neFitness (JSON)',
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Не удалось экспортировать: $error')),
+      );
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (!mounted || picked.isEmpty) return;
+
+    final file = picked.single;
+    try {
+      final bytes = await file.readAsBytes();
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map<String, dynamic>) {
+        setState(() => _error = 'Это не JSON-бэкап neFitness');
+        return;
+      }
+
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Импортировать бэкап?'),
+          content: const Text(
+            'Все текущие данные (дневник, замеры, тренировки, чат) будут '
+            'заменены содержимым файла. API-ключ останется прежним.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Импортировать'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+
+      await BackupService(ref.read(appDatabaseProvider)).importJson(decoded);
+
+      ref.invalidate(settingsControllerProvider);
+      ref.invalidate(profileControllerProvider);
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(todayEntriesProvider);
+      ref.invalidate(quickProductsProvider);
+      ref.invalidate(workoutPlanProvider);
+      ref.invalidate(workoutWeekProvider);
+      ref.invalidate(workoutProgramsProvider);
+      ref.invalidate(exerciseCatalogProvider);
+      ref.invalidate(chatControllerProvider);
+      ref.invalidate(scheduleForDayProvider);
+      ref.invalidate(scheduleUpcomingProvider);
+      ref.invalidate(todayCoachNoteProvider);
+      ref.invalidate(todayOverrideProvider);
+      ref.invalidate(databaseStatsProvider);
+
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Бэкап импортирован')),
+      );
+    } catch (error) {
+      setState(() => _error = 'Импорт не удался: $error');
+    }
+  }
+
   Future<void> _openKeyPage() async {
     final preset = AiPreset.forPreset(widget.settings.providerPreset);
     if (preset.keysUrl.isEmpty) return;
@@ -712,6 +807,29 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onPressed: () => showScheduleImportSheet(context),
                 icon: const Icon(Icons.calendar_month_outlined, size: 20),
                 label: const Text('Импортировать график'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Данные',
+          subtitle:
+              'Полный JSON-бэкап локальной базы. API-ключ в него не '
+              'попадает — он хранится в Android Keystore.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _exportBackup,
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: const Text('Экспорт JSON'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _importBackup,
+                icon: const Icon(Icons.file_download_outlined, size: 18),
+                label: const Text('Импорт JSON'),
               ),
             ],
           ),

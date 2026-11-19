@@ -36,6 +36,8 @@ class CoachActions {
         return _updateProgram(action);
       case 'update_today':
         return _updateToday(action);
+      case 'set_workout_note':
+        return _setWorkoutNote(action);
       default:
         throw StateError('Неизвестное действие: ${action.type}');
     }
@@ -57,6 +59,7 @@ class CoachActions {
       ),
     );
     _ref.invalidate(dashboardProvider);
+    _ref.invalidate(measurementsProvider);
     return 'Вес ${weight.toStringAsFixed(1)} кг записан';
   }
 
@@ -134,5 +137,18 @@ class CoachActions {
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value.trim());
     return null;
+  }
+
+  Future<String> _setWorkoutNote(CoachAction action) async {
+    final text = action.data['text']?.toString().trim();
+    if (text == null || text.isEmpty) {
+      throw StateError('Пустая рекомендация тренера');
+    }
+    final date = action.data['date']?.toString();
+    final day = date == null || date.isEmpty ? todayKey() : date;
+
+    await _ref.read(appDatabaseProvider).workoutPlans.saveCoachNote(day, text);
+    _ref.invalidate(todayCoachNoteProvider);
+    return 'Рекомендация добавлена к тренировке';
   }
 }
