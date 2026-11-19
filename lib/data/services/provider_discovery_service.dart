@@ -157,9 +157,13 @@ class ProviderDiscoveryService {
           (promptPrice != null && promptPrice == 0) ||
           (completionPrice != null && completionPrice == 0);
 
+      final rawId = id.trim();
+      final normalizedId = rawId.startsWith('models/')
+          ? rawId.substring('models/'.length)
+          : rawId;
       models.add(
         AiModelInfo(
-          id: id.trim(),
+          id: normalizedId,
           name: raw['name'] is String ? raw['name'] as String : null,
           contextLength: _toInt(raw['context_length'] ?? raw['context_window']),
           supportsImages: supportsImages,

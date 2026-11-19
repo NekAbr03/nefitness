@@ -221,6 +221,16 @@ class AiFoodParser {
     return parsed;
   }
 
+  /// Google отдаёт в /models идентификаторы вида `models/gemini-...`,
+  /// а OpenAI-совместимый запрос ждёт `gemini-...`. Чистим префикс.
+  String _cleanModel(String value) {
+    var model = value.trim();
+    if (model.startsWith('models/')) {
+      model = model.substring('models/'.length);
+    }
+    return model;
+  }
+
   Future<_ChatReply> _postChat({
     required AppSettings settings,
     required String apiKey,
@@ -232,6 +242,11 @@ class AiFoodParser {
     }
     if (apiKey.trim().isEmpty) {
       throw AiParserException('Не указан API-ключ.');
+    }
+
+    final rawModel = payload['model']?.toString();
+    if (rawModel != null) {
+      payload['model'] = _cleanModel(rawModel);
     }
 
     late http.Response response;

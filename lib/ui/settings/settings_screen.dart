@@ -14,6 +14,7 @@ import '../../data/models/enums.dart';
 import '../../data/models/user_profile.dart';
 import '../../data/services/ai_food_parser.dart';
 import '../../data/services/backup_service.dart';
+import '../../data/services/demo_data_service.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../providers/dashboard_providers.dart';
@@ -429,6 +430,51 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       setState(() => _error = 'Ошибка проверки фото: $error');
     } finally {
       if (mounted) setState(() => _testingVision = false);
+    }
+  }
+
+  Future<void> _seedDemoFood() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Добавить тестовые дни?'),
+        content: const Text(
+          'В последние 4 дня до сегодняшнего будут добавлены записи питания '
+          'из дневника (6–9 сентября). Дни, где уже есть еда, не трогаем.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Добавить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final inserted = await DemoDataService(
+        ref.read(appDatabaseProvider),
+      ).seedFoodHistory(days: 4);
+      ref.invalidate(todayEntriesProvider);
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(dailyNutritionProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            inserted == 0
+                ? 'Эти дни уже заполнены — ничего не добавлено'
+                : 'Добавлено записей: $inserted',
+          ),
+        ),
+      );
+    } catch (error) {
+      setState(() => _error = 'Не удалось добавить тестовые дни: $error');
     }
   }
 
@@ -871,6 +917,12 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onPressed: _backupBusy ? null : _importBackup,
                 icon: const Icon(Icons.file_download_outlined, size: 18),
                 label: const Text('Импорт JSON'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _backupBusy ? null : _seedDemoFood,
+                icon: const Icon(Icons.restaurant_outlined, size: 18),
+                label: const Text('Добавить тестовые дни питания'),
               ),
             ],
           ),
