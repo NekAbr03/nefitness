@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/models/enums.dart';
 import '../../data/models/workout_plan_item.dart';
 import '../../data/models/workout_week_day.dart';
 import '../../core/day_key.dart';
@@ -210,7 +211,10 @@ class WorkoutsScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                      const _WarmupStrip(),
+                      if (!value.entries.any(
+                        (entry) => entry.exercise.kind == ExerciseKind.warmup,
+                      ))
+                        const _WarmupStrip(),
                       const SizedBox(height: 8),
                       for (var index = 0; index < value.entries.length; index++)
                         Column(

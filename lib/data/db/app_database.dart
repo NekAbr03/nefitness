@@ -88,13 +88,13 @@ class AppDatabase {
     );
 
     final appDatabase = AppDatabase._(db);
-    await appDatabase._ensureReferenceData();
+    await appDatabase.ensureReferenceData();
     return appDatabase;
   }
 
   /// Самовосстановление справочника: если миграция когда-то не досидила
   /// упражнения (или база пришла из старого бэкапа), засеваем их при открытии.
-  Future<void> _ensureReferenceData() async {
+  Future<void> ensureReferenceData() async {
     final count =
         Sqflite.firstIntValue(
           await _db.rawQuery('SELECT COUNT(*) FROM ${Tables.exercises}'),

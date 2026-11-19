@@ -7,6 +7,7 @@ import '../../data/models/exercise_log.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/workout_plan_item.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/workout_providers.dart';
 
 /// Интерактивная тренировка: подходы, отдых, секундомер удержаний.
 class WorkoutSessionScreen extends ConsumerStatefulWidget {
@@ -276,9 +277,40 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final isHold = entry.exercise.kind != ExerciseKind.reps;
     final resting = _restLeft > 0;
 
+    final coachNote = ref.watch(todayCoachNoteProvider).asData?.value;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
+        if (coachNote != null && coachNote.trim().isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.tips_and_updates_outlined,
+                  size: 18,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Тренер: $coachNote',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(value: progress, minHeight: 8),

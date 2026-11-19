@@ -9,6 +9,7 @@ import 'package:ne_fitness/data/models/chat_message.dart';
 import 'package:ne_fitness/data/models/enums.dart';
 import 'package:ne_fitness/data/models/nutrition_facts.dart';
 import 'package:ne_fitness/data/models/parsed_meal.dart';
+import 'package:ne_fitness/data/models/parsed_workout_plan.dart';
 import 'package:ne_fitness/data/services/ai_food_parser.dart';
 import 'package:ne_fitness/data/services/open_food_facts_service.dart';
 import 'package:ne_fitness/data/services/provider_discovery_service.dart';
@@ -789,6 +790,25 @@ void main() {
 
       expect(reply.actions, isEmpty);
       expect(reply.text, contains('Совет'));
+    });
+  });
+
+  group('Разминка в плане', () {
+    test('kind warmup разбирается с секундами и одним подходом', () {
+      final item = ParsedExercise.fromJson({
+        'name': 'Разминка',
+        'kind': 'warmup',
+        'sets': 1,
+        'seconds': 300,
+        'rest_seconds': 30,
+        'instructions': 'Суставы и запястья.',
+      });
+
+      expect(item.kind, ExerciseKind.warmup);
+      expect(item.sets, 1);
+      expect(item.seconds, 300);
+      expect(item.reps, isNull);
+      expect(item.targetLabel, contains('мин'));
     });
   });
 }

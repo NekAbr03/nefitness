@@ -23,9 +23,14 @@ class ParsedExercise {
   final int? seconds;
   final int restSeconds;
 
-  String get targetLabel => kind == ExerciseKind.hold
-      ? '$sets × ${seconds ?? 30} с'
-      : '$sets × ${reps ?? 10}';
+  String get targetLabel {
+    if (kind == ExerciseKind.warmup) {
+      final minutes = ((seconds ?? 300) / 60).ceil();
+      return 'разминка · $minutes мин';
+    }
+    if (kind == ExerciseKind.hold) return '$sets × ${seconds ?? 30} с';
+    return '$sets × ${reps ?? 10}';
+  }
 
   Map<String, Object?> toJson() => {
     'name': name,

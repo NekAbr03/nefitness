@@ -96,5 +96,8 @@ class BackupService {
         await batch.commit(noResult: true);
       }
     });
+
+    // Если бэкап старый и в нём нет новых справочников — досеваем.
+    await _db.ensureReferenceData();
   }
 }

@@ -108,6 +108,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   bool _saving = false;
   bool _testing = false;
   bool _testingVision = false;
+  bool _backupBusy = false;
   String? _error;
   Timer? _detectTimer;
   String? _lastDetectedKey;
@@ -432,6 +433,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
 
   Future<void> _exportBackup() async {
     final messenger = ScaffoldMessenger.of(context);
+    setState(() => _backupBusy = true);
     try {
       final file = await BackupService(
         ref.read(appDatabaseProvider),
@@ -447,10 +449,13 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       messenger.showSnackBar(
         SnackBar(content: Text('Не удалось экспортировать: $error')),
       );
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
     }
   }
 
   Future<void> _importBackup() async {
+    if (_backupBusy) return;
     final messenger = ScaffoldMessenger.of(context);
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -459,6 +464,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     if (!mounted || picked.isEmpty) return;
 
     final file = picked.single;
+    setState(() => _backupBusy = true);
     try {
       final bytes = await file.readAsBytes();
       final decoded = jsonDecode(utf8.decode(bytes));
@@ -513,6 +519,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       );
     } catch (error) {
       setState(() => _error = 'Импорт не удался: $error');
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
     }
   }
 
@@ -542,121 +550,23 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           title: 'Провайдер AI',
           subtitle:
               'Вставьте ключ — провайдер определится по префиксу, а Base URL и '
-              'модели подставятся автоматически. Если провайдер недоступен из '
-              'вашей сети, укажите Base URL своего прокси.',
+              'модели подставятся сами. Можно выбрать провайдера вручную.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      preset == AiProviderPreset.custom
-                          ? 'Провайдер: Custom — заполните Base URL вручную'
-                          : 'Провайдер: ${preset.label} · определён по ключу',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+              DropdownButtonFormField<AiProviderPreset>(
+                initialValue: preset,
+                decoration: const InputDecoration(labelText: 'Провайдер'),
+                items: [
+                  for (final value in AiProviderPreset.values)
+                    DropdownMenuItem(value: value, child: Text(value.label)),
                 ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _baseUrl,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Base URL',
-                  hintText: 'https://openrouter.ai/api/v1',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _textModel,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: 'Model ID — текст',
-                  hintText: 'openai/gpt-oss-20b',
-                  suffixIcon: IconButton(
-                    tooltip: 'Выбрать из живого списка провайдера',
-                    onPressed: () => _pickModel(forVision: false),
-                    icon: const Icon(Icons.list_alt_outlined),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _visionModel,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: 'Model ID — фото',
-                  hintText: 'google/gemma-4-31b-it:free',
-                  suffixIcon: IconButton(
-                    tooltip: 'Выбрать мультимодальную модель',
-                    onPressed: () => _pickModel(forVision: true),
-                    icon: const Icon(Icons.list_alt_outlined),
-                  ),
-                ),
-              ),
-              if (AiPreset.forPreset(
-                widget.settings.providerPreset,
-              ).visionSuggestions.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Модели, которые понимают фото:',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final model in AiPreset.forPreset(
-                      widget.settings.providerPreset,
-                    ).visionSuggestions)
-                      ActionChip(
-                        label: Text(
-                          model,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _visionModel.text = model;
-                            _error = null;
-                          });
-                        },
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickModel(forVision: false),
-                      icon: const Icon(Icons.list_alt, size: 18),
-                      label: const Text('Модели для текста'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickModel(forVision: true),
-                      icon: const Icon(Icons.image_outlined, size: 18),
-                      label: const Text('Модели для фото'),
-                    ),
-                  ),
-                ],
+                onChanged: (value) {
+                  if (value == null || value == preset) return;
+                  ref
+                      .read(settingsControllerProvider.notifier)
+                      .applyPreset(value);
+                },
               ),
               const SizedBox(height: 12),
               TextField(
@@ -668,7 +578,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 decoration: InputDecoration(
                   labelText: 'API Key',
                   helperText:
-                      'Хранится в Android Keystore, не попадает в бэкап',
+                      'Хранится в Android Keystore, в бэкап не попадает',
                   suffixIcon: IconButton(
                     tooltip: _showKey ? 'Скрыть' : 'Показать',
                     onPressed: () => setState(() => _showKey = !_showKey),
@@ -678,8 +588,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   ),
                 ),
               ),
-              if (preset != AiProviderPreset.custom) ...[
-                const SizedBox(height: 4),
+              if (preset != AiProviderPreset.custom)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -688,34 +597,141 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                     label: Text('Получить ключ ${preset.label}'),
                   ),
                 ),
-              ],
-              const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: _testingVision ? null : _testVision,
-                icon: _testingVision
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.image_outlined, size: 18),
-                label: Text(
-                  _testingVision
-                      ? 'Проверяем фото…'
-                      : 'Проверить модель для фото',
+              const SizedBox(height: 8),
+              Text(
+                'Модели',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _textModel,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Текстовая модель',
+                  hintText: 'openai/gpt-oss-20b',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _visionModel,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Модель для фото',
+                  hintText: 'google/gemma-4-31b-it:free',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickModel(forVision: false),
+                      icon: const Icon(Icons.list_alt, size: 18),
+                      label: const Text('Выбрать текст'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickModel(forVision: true),
+                      icon: const Icon(Icons.image_outlined, size: 18),
+                      label: const Text('Выбрать фото'),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: _testing ? null : _testConnection,
-                icon: _testing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.wifi_tethering, size: 18),
-                label: Text(_testing ? 'Проверяем…' : 'Проверить связь'),
+              Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 4),
+                  title: const Text('Дополнительно'),
+                  subtitle: const Text(
+                    'Base URL, подсказки моделей и проверки',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  children: [
+                    TextField(
+                      controller: _baseUrl,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Base URL',
+                        hintText: 'https://openrouter.ai/api/v1',
+                        helperText:
+                            'Нужен только для своего прокси или нестандартного '
+                            'провайдера',
+                      ),
+                    ),
+                    if (AiPreset.forPreset(
+                      preset,
+                    ).visionSuggestions.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Модели, которые понимают фото:',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final model in AiPreset.forPreset(
+                            preset,
+                          ).visionSuggestions)
+                            ActionChip(
+                              label: Text(
+                                model,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _visionModel.text = model;
+                                  _error = null;
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _testingVision ? null : _testVision,
+                      icon: _testingVision
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.image_outlined, size: 18),
+                      label: Text(
+                        _testingVision
+                            ? 'Проверяем фото…'
+                            : 'Проверить модель для фото',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _testing ? null : _testConnection,
+                      icon: _testing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.wifi_tethering, size: 18),
+                      label: Text(_testing ? 'Проверяем…' : 'Проверить связь'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -821,13 +837,13 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               FilledButton.tonalIcon(
-                onPressed: _exportBackup,
+                onPressed: _backupBusy ? null : _exportBackup,
                 icon: const Icon(Icons.ios_share, size: 18),
                 label: const Text('Экспорт JSON'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: _importBackup,
+                onPressed: _backupBusy ? null : _importBackup,
                 icon: const Icon(Icons.file_download_outlined, size: 18),
                 label: const Text('Импорт JSON'),
               ),

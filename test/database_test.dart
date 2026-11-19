@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ne_fitness/core/day_key.dart';
 import 'package:ne_fitness/data/db/app_database.dart';
+import 'package:ne_fitness/data/services/backup_service.dart';
 import 'package:ne_fitness/data/models/enums.dart';
+import 'package:ne_fitness/data/models/chat_message.dart';
+import 'package:ne_fitness/data/models/coach_action.dart';
 import 'package:ne_fitness/data/models/exercise_log.dart';
 import 'package:ne_fitness/data/models/food_entry.dart';
 import 'package:ne_fitness/data/models/food_product.dart';
@@ -396,6 +399,62 @@ void main() {
 
     await db.workoutPlans.clearOverride('2026-11-19');
     expect(await db.workoutPlans.overrideFor('2026-11-19'), isNull);
+  });
+
+  test('JSON-бэкап восстанавливает данные', () async {
+    final now = DateTime(2026, 11, 19, 9);
+    await db.products.save(
+      FoodProduct(
+        name: 'Творог',
+        per100: const NutritionFacts(kcal: 121, proteinG: 17),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await db.measurements.insert(
+      Measurement.at(measuredAt: now, weightKg: 75.6),
+    );
+    await db.workoutPlans.saveCoachNote('2026-11-19', 'Сократить объём');
+
+    final service = BackupService(db);
+    final backup = await service.exportJson();
+
+    await db.products.save(
+      FoodProduct(
+        name: 'Лишний продукт',
+        per100: const NutritionFacts(kcal: 50),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(await db.products.count(), 2);
+
+    await service.importJson(backup);
+
+    expect(await db.products.count(), 1);
+    expect(await db.measurements.count(), 1);
+    expect(await db.workoutPlans.coachNoteFor('2026-11-19'), 'Сократить объём');
+  });
+
+  test('действия чата сохраняются и помечаются применёнными', () async {
+    final message = await db.chat.insert(
+      ChatMessage(
+        role: ChatRole.assistant,
+        content: 'Записал вес',
+        actions: const [
+          CoachAction(type: 'set_weight', data: {'weight_kg': 75.6}),
+        ],
+        createdAt: DateTime(2026, 11, 19, 10),
+      ),
+    );
+
+    final stored = await db.chat.recent();
+    expect(stored.single.actions.single.type, 'set_weight');
+    expect(stored.single.actionsApplied, isFalse);
+
+    await db.chat.markActionsApplied(message.id!);
+    final updated = await db.chat.recent();
+    expect(updated.single.actionsApplied, isTrue);
   });
 
   test('агрегированная статистика и транзакция доступны', () async {

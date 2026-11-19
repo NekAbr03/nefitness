@@ -402,7 +402,7 @@ class _Bubble extends ConsumerWidget {
                 _ActionTile(
                   action: action,
                   applied: message.actionsApplied,
-                  onApply: () => _applyAction(context, ref, action),
+                  onApply: () => _applyAction(context, ref, action, message.id),
                 ),
             ],
             const SizedBox(height: 4),
@@ -427,12 +427,13 @@ Future<void> _applyAction(
   BuildContext context,
   WidgetRef ref,
   CoachAction action,
+  int? messageId,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     final result = await ref
         .read(coachActionsProvider)
-        .apply(action, messageId: null);
+        .apply(action, messageId: messageId);
     messenger.showSnackBar(SnackBar(content: Text(result)));
   } catch (error) {
     messenger.showSnackBar(
@@ -441,7 +442,7 @@ Future<void> _applyAction(
   }
 }
 
-class _ActionTile extends StatelessWidget {
+class _ActionTile extends StatefulWidget {
   const _ActionTile({
     required this.action,
     required this.applied,
@@ -450,7 +451,21 @@ class _ActionTile extends StatelessWidget {
 
   final CoachAction action;
   final bool applied;
-  final VoidCallback onApply;
+  final Future<void> Function() onApply;
+
+  @override
+  State<_ActionTile> createState() => _ActionTileState();
+}
+
+class _ActionTileState extends State<_ActionTile> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await widget.onApply();
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -467,26 +482,32 @@ class _ActionTile extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            applied ? Icons.check_circle : Icons.auto_fix_high,
+            widget.applied ? Icons.check_circle : Icons.auto_fix_high,
             size: 18,
-            color: applied ? scheme.primary : scheme.onSurfaceVariant,
+            color: widget.applied ? scheme.primary : scheme.onSurfaceVariant,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              action.label,
+              widget.action.label,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
           TextButton(
-            onPressed: applied ? null : onApply,
+            onPressed: widget.applied || _busy ? null : _run,
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 34),
             ),
-            child: Text(applied ? 'Применено' : 'Применить'),
+            child: _busy
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(widget.applied ? 'Применено' : 'Применить'),
           ),
         ],
       ),
