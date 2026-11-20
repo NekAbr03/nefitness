@@ -3,6 +3,7 @@ package com.nekabr.recomp
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,10 +49,26 @@ import androidx.glance.text.TextStyle
  */
 class NeFitnessGlanceWidget : GlanceAppWidget() {
     /**
-     * Exact: на Android 12+ Glance получает реальные размеры ячеек от лаунчера
-     * и рисует под них, а не растягивает один из фиксированных макетов.
+     * Responsive: лаунчер выбирает ближайший макет и растягивает его под
+     * фактический размер. Exact на этом лаунчере иногда отдавал макет
+     * «повыше» и обрезал нижнюю часть с подписями кнопок.
      */
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(250.dp, 110.dp),
+            DpSize(250.dp, 150.dp),
+            DpSize(250.dp, 190.dp),
+            DpSize(250.dp, 230.dp),
+            DpSize(250.dp, 265.dp),
+            DpSize(250.dp, 310.dp),
+            DpSize(340.dp, 110.dp),
+            DpSize(340.dp, 150.dp),
+            DpSize(340.dp, 190.dp),
+            DpSize(340.dp, 230.dp),
+            DpSize(340.dp, 265.dp),
+            DpSize(340.dp, 310.dp),
+        ),
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -77,8 +94,6 @@ class NeFitnessGlanceWidget : GlanceAppWidget() {
     }
 }
 
-private enum class Bucket { Tiny, Compact, Medium, Full }
-
 @Composable
 private fun WidgetContent(
     kcal: String,
@@ -86,28 +101,29 @@ private fun WidgetContent(
     stats: String,
     workout: String,
 ) {
+    // Приоритет на маленьком размере — кнопки. Калории остаются компактной
+    // строкой, полоса/статистика/тренировка появляются только когда для них
+    // есть место. Поэтому подписи кнопок никогда не уезжают за край.
     val height = LocalSize.current.height
-    val bucket = when {
-        height < 140.dp -> Bucket.Tiny
-        height < 220.dp -> Bucket.Compact
-        height < 300.dp -> Bucket.Medium
-        else -> Bucket.Full
-    }
     val colors = GlanceTheme.colors
     val context = LocalContext.current
 
-    val tiny = bucket == Bucket.Tiny
-    val outerPadding = if (tiny) 10.dp else 12.dp
-    val kcalSize: TextUnit = when (bucket) {
-        Bucket.Tiny -> 22.sp
-        Bucket.Compact -> 26.sp
-        Bucket.Medium -> 30.sp
-        Bucket.Full -> 32.sp
+    val micro = height < 150.dp
+    val showStats = height >= 230.dp
+    val showWorkout = height >= 265.dp
+    val buttonsCompact = height < 230.dp
+    val outerPadding = if (height < 230.dp) 10.dp else 12.dp
+    val kcalSize: TextUnit = when {
+        height < 230.dp -> 20.sp
+        height < 300.dp -> 30.sp
+        else -> 32.sp
     }
-    val buttonHeight = if (bucket == Bucket.Compact) 48.dp else 56.dp
-    val showButtons = bucket != Bucket.Tiny
-    val showStats = bucket != Bucket.Tiny
-    val showWorkout = bucket == Bucket.Medium || bucket == Bucket.Full
+    val buttonHeight = when {
+        micro -> 46.dp
+        height < 230.dp -> 48.dp
+        height < 265.dp -> 48.dp
+        else -> 54.dp
+    }
 
     val openApp = appAction(context)
     val addFood = appAction(context, ACTION_ADD_FOOD)
@@ -122,34 +138,37 @@ private fun WidgetContent(
             .clickable(openApp)
             .padding(outerPadding),
     ) {
-        if (tiny) {
-            CompactHeader(openApp)
+        if (micro) {
+            // Самый низкий размер: калории уходят в одну строку с названием,
+            // всё остальное место — кнопкам.
+            MicroHeader(kcal = kcal, onClick = openApp)
+            Spacer(GlanceModifier.height(4.dp))
         } else {
-            HeaderPill(compact = bucket == Bucket.Compact, onClick = openApp)
+            HeaderPill(compact = buttonsCompact, onClick = openApp)
+
+            Text(
+                text = kcal,
+                style = TextStyle(
+                    color = colors.onSurface,
+                    fontSize = kcalSize,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+                modifier = GlanceModifier.padding(top = if (buttonsCompact) 4.dp else 6.dp),
+            )
+
+            Spacer(GlanceModifier.height(if (buttonsCompact) 4.dp else 6.dp))
+
+            LinearProgressIndicator(
+                progress = percent / 100f,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .height(if (height < 230.dp) 4.dp else 6.dp)
+                    .cornerRadius(2.dp),
+                color = colors.primary,
+                backgroundColor = colors.surfaceVariant,
+            )
         }
-
-        Text(
-            text = kcal,
-            style = TextStyle(
-                color = colors.onSurface,
-                fontSize = kcalSize,
-                fontWeight = FontWeight.Medium,
-            ),
-            maxLines = 1,
-            modifier = GlanceModifier.padding(top = if (tiny) 4.dp else 8.dp),
-        )
-
-        Spacer(GlanceModifier.height(if (tiny) 4.dp else 8.dp))
-
-        LinearProgressIndicator(
-            progress = percent / 100f,
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .height(if (tiny) 4.dp else 6.dp)
-                .cornerRadius(3.dp),
-            color = colors.primary,
-            backgroundColor = colors.surfaceVariant,
-        )
 
         if (showStats) {
             Text(
@@ -177,57 +196,50 @@ private fun WidgetContent(
         }
 
         Spacer(GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.height(if (buttonsCompact) 4.dp else 6.dp))
 
-        if (showButtons) {
-            Row(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .height(buttonHeight),
-                horizontalAlignment = Alignment.Horizontal.Start,
-                verticalAlignment = Alignment.Vertical.CenterVertically,
-            ) {
-                WidgetAction(
-                    label = "Еда",
-                    icon = R.drawable.ic_shortcut_food,
-                    action = addFood,
-                    compact = bucket == Bucket.Compact,
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                WidgetAction(
-                    label = "Тренировка",
-                    icon = R.drawable.ic_shortcut_workout,
-                    action = startWorkout,
-                    compact = bucket == Bucket.Compact,
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                WidgetAction(
-                    label = "Совет",
-                    icon = R.drawable.ic_shortcut_advice,
-                    action = coachAdvice,
-                    compact = bucket == Bucket.Compact,
-                )
-            }
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .height(buttonHeight),
+            horizontalAlignment = Alignment.Horizontal.Start,
+            verticalAlignment = Alignment.Vertical.CenterVertically,
+        ) {
+            WidgetAction(
+                label = "Еда",
+                icon = R.drawable.ic_shortcut_food,
+                action = addFood,
+                compact = buttonsCompact,
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            WidgetAction(
+                label = "Тренировка",
+                icon = R.drawable.ic_shortcut_workout,
+                action = startWorkout,
+                compact = buttonsCompact,
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            WidgetAction(
+                label = "Совет",
+                icon = R.drawable.ic_shortcut_advice,
+                action = coachAdvice,
+                compact = buttonsCompact,
+            )
         }
     }
 }
 
-/** Компактная шапка для самого маленького размера: без пилюли, в одну строку. */
+/** Самая компактная шапка: название и калории в одну строку. */
 @Composable
-private fun CompactHeader(onClick: Action) {
+private fun MicroHeader(kcal: String, onClick: Action) {
     val colors = GlanceTheme.colors
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .height(22.dp)
+            .height(20.dp)
             .clickable(onClick),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_spark),
-            contentDescription = null,
-            modifier = GlanceModifier.size(14.dp),
-            colorFilter = ColorFilter.tint(colors.primary),
-        )
         Text(
             text = "neFitness",
             style = TextStyle(
@@ -236,27 +248,25 @@ private fun CompactHeader(onClick: Action) {
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
-            modifier = GlanceModifier
-                .padding(start = 6.dp)
-                .defaultWeight(),
+            modifier = GlanceModifier.defaultWeight(),
         )
         Text(
-            text = "сегодня",
+            text = kcal,
             style = TextStyle(
                 color = colors.onSurfaceVariant,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
         )
     }
 }
 
-/** Пилюля как в Gemini: акцентный фон, искра, название и «сегодня». */
+/** Пилюля в стиле Material You: акцентный фон, название и «сегодня». */
 @Composable
 private fun HeaderPill(compact: Boolean, onClick: Action) {
     val colors = GlanceTheme.colors
-    val height = if (compact) 36.dp else 42.dp
-    val iconSize = if (compact) 16.dp else 18.dp
+    val height = if (compact) 30.dp else 40.dp
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -264,26 +274,18 @@ private fun HeaderPill(compact: Boolean, onClick: Action) {
             .background(colors.primaryContainer)
             .cornerRadius(height)
             .clickable(onClick)
-            .padding(start = 13.dp, end = 14.dp),
+            .padding(start = if (compact) 12.dp else 14.dp, end = if (compact) 12.dp else 14.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_spark),
-            contentDescription = null,
-            modifier = GlanceModifier.size(iconSize),
-            colorFilter = ColorFilter.tint(colors.onPrimaryContainer),
-        )
         Text(
             text = "neFitness",
             style = TextStyle(
                 color = colors.onPrimaryContainer,
-                fontSize = if (compact) 14.sp else 16.sp,
+                fontSize = if (compact) 13.sp else 16.sp,
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
-            modifier = GlanceModifier
-                .padding(start = 8.dp)
-                .defaultWeight(),
+            modifier = GlanceModifier.defaultWeight(),
         )
         Text(
             text = "сегодня",
@@ -311,25 +313,25 @@ private fun androidx.glance.layout.RowScope.WidgetAction(
             .background(colors.surfaceVariant)
             .cornerRadius(18.dp)
             .clickable(action)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = if (compact) 2.dp else 3.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(icon),
             contentDescription = null,
-            modifier = GlanceModifier.size(if (compact) 20.dp else 24.dp),
+            modifier = GlanceModifier.size(if (compact) 18.dp else 22.dp),
             colorFilter = ColorFilter.tint(colors.onSurface),
         )
         Text(
             text = label,
             style = TextStyle(
                 color = colors.onSurface,
-                fontSize = if (compact) 10.sp else 11.sp,
+                fontSize = if (compact) 9.sp else 10.sp,
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
-            modifier = GlanceModifier.padding(top = if (compact) 2.dp else 4.dp),
+            modifier = GlanceModifier.padding(top = if (compact) 2.dp else 3.dp),
         )
     }
 }
