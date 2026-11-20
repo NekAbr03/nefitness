@@ -621,6 +621,7 @@ class _DraftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final item = draft.current;
+    final isDrink = item.drinkKind != null;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -633,11 +634,25 @@ class _DraftCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    item.name,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (isDrink) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Напиток · ${item.drinkKind!.label}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 SizedBox(
@@ -649,10 +664,10 @@ class _DraftCard extends StatelessWidget {
                     ),
                     textAlign: TextAlign.end,
                     onChanged: (_) => onChanged(),
-                    decoration: const InputDecoration(
-                      suffixText: 'г',
+                    decoration: InputDecoration(
+                      suffixText: isDrink ? 'мл' : 'г',
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
+                      contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 10,
                       ),

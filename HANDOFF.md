@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **80**, `flutter analyze` чисто.
+- Тесты: **83**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -22,8 +22,12 @@
 - Кнопка демо-дней удалена: тестовые дни уже добавлены, сервис и UI убраны.
 
 **Напитки и виджет**
-- Напитки — записи в `food_entries` с `drink_kind`: вода, кофе, чай, алкоголь,
-  другое. Калории входят в дневной итог, объём хранится в `grams` (мл).
+- Напитки — записи в `food_entries` с `drink_kind`: вода, кофе, чай,
+  газировка, сок, алкоголь, другое. Калории входят в дневной итог, объём
+  хранится в `grams` (мл).
+- Колу/сок/кофе можно распознать как еду: текстом, фото или штрихкодом.
+  AI-парсер возвращает `drink_kind`, OpenFoodFacts определяет его по
+  категориям; такие позиции автоматически попадают в «Напитки».
 - Карточка «Вода» на дашборде: цель 30 мл/кг, прогресс, +250/+500 мл,
   быстрый лист напитка (объём, калории, название) и чипы других напитков.
 - Секция «Напитки» в дневнике; редактирование и удаление как у еды.
@@ -44,6 +48,11 @@
   с вычитанием бодрствования. Дубли одной ночи из разных приложений не
   суммируются. Логика — `lib/core/sleep_stats.dart`, тесты — `test/sleep_stats_test.dart`.
 - Новые разрешения требуют повторной выдачи в HC.
+- **Почему падало разрешение**: в `health` 13.3.2 `SLEEP_IN_BED` есть в
+  единицах, но отсутствует в `HealthConstants.mapToType`; плагин делал
+  `mapToType[type]!!` и ронял `hasPermissions`/`requestAuthorization`.
+  Тип убран из запроса, чтение сна идёт с fallback: все фазы → основные
+  фазы → только сессия.
 
 **Замеры и прогресс**
 - Замеры вручную и со скриншота Xiaomi Home (vision).
@@ -151,13 +160,14 @@
 - Календарь: если он подключён, смены берутся из событий; ручной импорт
   отключается (выбор «Из календаря / Вручную»).
 
-## База (schema v14)
+## База (schema v15)
 
-`user_profile`, `measurements`, `food_products`, `food_entries` (+`drink_kind`),
-`health_days` (+workout_count/minutes), `workout_sessions`, `exercise_logs`,
-`app_settings` (+work hours/pattern, calendar settings, backup settings),
-`work_schedule`, `chat_messages` (+actions_json/applied, `image_path`),
-`exercise_catalog`, `workout_plan_items`, `workout_calendar`, `workout_programs`,
+`user_profile`, `measurements`, `food_products` (+`drink_kind`),
+`food_entries` (+`drink_kind`), `health_days` (+workout_count/minutes),
+`workout_sessions`, `exercise_logs`, `app_settings` (+work hours/pattern,
+calendar settings, backup settings), `work_schedule`, `chat_messages`
+(+actions_json/applied, `image_path`), `exercise_catalog`,
+`workout_plan_items`, `workout_calendar`, `workout_programs`,
 `workout_day_overrides`, `coach_notes`, `coach_memory`, `calendar_events`.
 `coach_memory`: `id`, `key UNIQUE`, `category`, `value`, `source`,
 `created_at`, `updated_at`; индекс по `updated_at`.
@@ -166,7 +176,8 @@
 `synced_at`; индекс по `start_at`.
 Настройки бэкапа: `backup_provider`, `backup_auto`, `backup_last_at`,
 `backup_keep`. Источник смен: `use_calendar_shifts` (v12). Напитки:
-`food_entries.drink_kind` (v13). Фото чата: `chat_messages.image_path` (v14).
+`food_entries.drink_kind` (v13), `food_products.drink_kind` (v15). Фото чата:
+`chat_messages.image_path` (v14).
 
 Важно:
 - Android `execSQL` выполняет один statement за вызов — все сиды разбиты.

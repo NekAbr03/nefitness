@@ -73,6 +73,47 @@ void main() {
       expect(meal.totals.kcal, closeTo(349, 0.001));
     });
 
+    test('кола и вода распознаются как напитки', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content':
+                      '{"items":['
+                      '{"name":"Кола","grams":500,"kcal":210,"drink_kind":"soda"},'
+                      '{"name":"Вода","grams":250,"kcal":0}'
+                      '],"advice":""}',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      final meal = await AiFoodParser(client: client).parse(
+        settings: settings,
+        apiKey: 'secret',
+        mealType: MealType.lunch,
+        text: 'кола и вода',
+      );
+
+      expect(meal.items[0].drinkKind, DrinkKind.soda);
+      expect(meal.items[0].grams, 500);
+      expect(meal.items[1].drinkKind, DrinkKind.water);
+      expect(meal.items[1].facts.kcal, 0);
+
+      final entry = meal.items[0].toEntry(
+        mealType: MealType.lunch,
+        consumedAt: DateTime(2026, 11, 21, 12),
+      );
+      expect(entry.mealType, MealType.drinks);
+      expect(entry.drinkKind, DrinkKind.soda);
+    });
+
     test('достаёт человекочитаемую ошибку провайдера', () async {
       final client = MockClient(
         (request) async => http.Response(
@@ -164,6 +205,35 @@ void main() {
       expect(product.per100.kcal, closeTo(239.0, 0.1));
       expect(product.defaultGrams, 250);
       expect(product.source, FoodSource.barcode);
+    });
+
+    test('кола по штрихкоду распознаётся как напиток', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'status': 1,
+            'product': {
+              'product_name': 'Coca-Cola',
+              'brands': 'Coca-Cola',
+              'serving_quantity': '330',
+              'categories': 'Carbonated drinks, Colas, Sodas',
+              'nutriments': {
+                'energy-kcal_100g': 42,
+                'carbohydrates_100g': 10.6,
+              },
+            },
+          }),
+          200,
+        ),
+      );
+
+      final product = await OpenFoodFactsService(
+        client: client,
+      ).fetchByBarcode('5449000000996');
+
+      expect(product?.drinkKind, DrinkKind.soda);
+      expect(product?.defaultGrams, 330);
+      expect(product?.per100.kcal, 42);
     });
 
     test('неизвестный штрихкод даёт null', () async {

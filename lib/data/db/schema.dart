@@ -580,3 +580,15 @@ Future<void> upgradeToV14(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 15: вид напитка в библиотеке продуктов, чтобы кола/сок,
+/// распознанные по штрихкоду или тексту, попадали в «Напитки».
+const List<String> kSchemaV15 = <String>[
+  "ALTER TABLE ${Tables.foodProducts} ADD COLUMN drink_kind TEXT",
+];
+
+Future<void> upgradeToV15(DatabaseExecutor db) async {
+  for (final statement in kSchemaV15) {
+    await db.execute(statement);
+  }
+}

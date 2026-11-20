@@ -17,6 +17,7 @@ class ParsedFoodItem {
     this.barcode,
     required this.grams,
     required this.facts,
+    this.drinkKind,
   });
 
   factory ParsedFoodItem.fromProduct(FoodProduct product, {double? grams}) {
@@ -27,6 +28,7 @@ class ParsedFoodItem {
       barcode: product.barcode,
       grams: portion,
       facts: product.factsFor(portion),
+      drinkKind: product.drinkKind,
     );
   }
 
@@ -35,6 +37,11 @@ class ParsedFoodItem {
   final String? barcode;
   final double grams;
   final NutritionFacts facts;
+
+  /// Для напитка — его вид; [grams] тогда означает объём в мл.
+  final DrinkKind? drinkKind;
+
+  bool get isDrink => drinkKind != null;
 
   /// Плотность калорий — нужна, чтобы показать «сколько будет при 150 г».
   double get kcalPerGram => grams <= 0 ? 0 : facts.kcal / grams;
@@ -48,6 +55,7 @@ class ParsedFoodItem {
         barcode: barcode,
         grams: 0,
         facts: NutritionFacts.zero,
+        drinkKind: drinkKind,
       );
     }
     if (grams <= 0) {
@@ -57,6 +65,7 @@ class ParsedFoodItem {
         barcode: barcode,
         grams: nextGrams,
         facts: facts,
+        drinkKind: drinkKind,
       );
     }
     return ParsedFoodItem(
@@ -65,6 +74,7 @@ class ParsedFoodItem {
       barcode: barcode,
       grams: nextGrams,
       facts: facts.scaled(nextGrams / grams),
+      drinkKind: drinkKind,
     );
   }
 
@@ -78,6 +88,7 @@ class ParsedFoodItem {
       brand: brand,
       per100: per100,
       defaultGrams: grams <= 0 ? FoodProduct.defaultPortionGrams : grams,
+      drinkKind: drinkKind,
       source: source,
       createdAt: stamp,
       updatedAt: stamp,
@@ -93,7 +104,7 @@ class ParsedFoodItem {
   }) {
     return FoodEntry.create(
       consumedAt: consumedAt,
-      mealType: mealType,
+      mealType: drinkKind == null ? mealType : MealType.drinks,
       name: name,
       brand: brand,
       barcode: barcode,
@@ -102,6 +113,7 @@ class ParsedFoodItem {
       source: source,
       productId: productId,
       photoPath: photoPath,
+      drinkKind: drinkKind,
     );
   }
 
@@ -113,10 +125,12 @@ class ParsedFoodItem {
           other.brand == brand &&
           other.barcode == barcode &&
           other.grams == grams &&
-          other.facts == facts;
+          other.facts == facts &&
+          other.drinkKind == drinkKind;
 
   @override
-  int get hashCode => Object.hash(name, brand, barcode, grams, facts);
+  int get hashCode =>
+      Object.hash(name, brand, barcode, grams, facts, drinkKind);
 }
 
 /// Результат распознавания: список позиций плюс короткий совет по балансу дня.

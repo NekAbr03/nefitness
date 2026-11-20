@@ -43,6 +43,8 @@ enum DrinkKind {
   water('water', 'Вода', 0),
   coffee('coffee', 'Кофе', 2),
   tea('tea', 'Чай', 1),
+  soda('soda', 'Газировка', 42),
+  juice('juice', 'Сок', 45),
   alcohol('alcohol', 'Алкоголь', 0),
   other('other', 'Другое', 0);
 

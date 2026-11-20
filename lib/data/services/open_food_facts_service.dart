@@ -34,7 +34,7 @@ class OpenFoodFactsService {
         Uri.https('world.openfoodfacts.org', '/api/v2/product/$code.json', {
           'fields':
               'code,product_name,product_name_ru,generic_name,brands,'
-              'serving_quantity,nutriments',
+              'serving_quantity,quantity,categories,nutriments',
         });
 
     final http.Response response;
@@ -88,6 +88,7 @@ class OpenFoodFactsService {
     ]);
     final brand = _firstBrand(product['brands']);
     final serving = _toDouble(product['serving_quantity']);
+    final drinkKind = _inferDrinkKind(product, name);
     final now = DateTime.now();
 
     return FoodProduct(
@@ -102,12 +103,94 @@ class OpenFoodFactsService {
         fiberG: _toDouble(nutrients['fiber_100g']) ?? 0,
       ),
       defaultGrams: serving == null || serving <= 0
-          ? FoodProduct.defaultPortionGrams
+          ? (drinkKind == null ? FoodProduct.defaultPortionGrams : 250)
           : serving.clamp(1, 2000).toDouble(),
+      drinkKind: drinkKind,
       source: FoodSource.barcode,
       createdAt: now,
       updatedAt: now,
     );
+  }
+
+  /// Определяет напиток по категориям/названию OpenFoodFacts.
+  ///
+  /// OFF не отдаёт «это напиток» отдельным флагом, поэтому смотрим на
+  /// категории и название. Для сомнительных случаев (торт «со вкусом колы»)
+  /// лучше не угадывать и оставить обычным продуктом.
+  DrinkKind? _inferDrinkKind(Map<String, dynamic> product, String? name) {
+    final categories = product['categories']?.toString().toLowerCase() ?? '';
+    final text = '$categories ${name?.toLowerCase() ?? ''}';
+    if (text.isEmpty) return null;
+
+    bool hasAny(List<String> words) {
+      for (final word in words) {
+        final pattern = RegExp(
+          '(^|[^a-zа-яё0-9])${RegExp.escape(word)}([^a-zа-яё0-9]|\$)',
+          caseSensitive: false,
+          unicode: true,
+        );
+        if (pattern.hasMatch(text)) return true;
+      }
+      return false;
+    }
+
+    if (hasAny(const ['water', 'waters', 'вода', 'воды'])) {
+      return DrinkKind.water;
+    }
+    if (hasAny(const ['coffee', 'coffees', 'кофе', 'espresso', 'latte'])) {
+      return DrinkKind.coffee;
+    }
+    if (hasAny(const ['tea', 'teas', 'чай', 'чая'])) return DrinkKind.tea;
+    if (hasAny(const ['juice', 'juices', 'сок', 'соки', 'nectar', 'нектар'])) {
+      return DrinkKind.juice;
+    }
+    if (hasAny(const [
+          'soda',
+          'sodas',
+          'cola',
+          'colas',
+          'кола',
+          'лимонад',
+          'lemonade',
+          'sprite',
+          'fanta',
+          'pepsi',
+          'газировка',
+          'газированный',
+          'газированная',
+        ]) ||
+        text.contains('газиров')) {
+      return DrinkKind.soda;
+    }
+    if (hasAny(const [
+      'beer',
+      'beers',
+      'пиво',
+      'wine',
+      'wines',
+      'вино',
+      'vodka',
+      'водка',
+      'whisky',
+      'whiskey',
+      'виски',
+      'alcohol',
+      'алкоголь',
+    ])) {
+      return DrinkKind.alcohol;
+    }
+    if (hasAny(const [
+      'drink',
+      'drinks',
+      'beverage',
+      'beverages',
+      'напиток',
+      'напитки',
+      'напитков',
+    ])) {
+      return DrinkKind.other;
+    }
+    return null;
   }
 
   double? _kcalPer100(Map<String, dynamic> nutrients) {

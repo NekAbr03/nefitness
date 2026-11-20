@@ -84,6 +84,8 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     return value == null || value <= 0 ? 0 : value;
   }
 
+  bool get _isDrink => widget.product.drinkKind != null;
+
   DateTime get _consumedAt {
     final day = widget.day;
     if (day == null || day == todayKey()) return DateTime.now();
@@ -92,7 +94,9 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   Future<void> _add() async {
     if (_grams <= 0) {
-      setState(() => _error = 'Укажите вес порции');
+      setState(
+        () => _error = _isDrink ? 'Укажите объём' : 'Укажите вес порции',
+      );
       return;
     }
 
@@ -162,7 +166,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${formatKcal(widget.product.per100.kcal)} ккал на 100 г'
+            '${formatKcal(widget.product.per100.kcal)} ккал на 100 ${_isDrink ? 'мл' : 'г'}'
             '${widget.product.brand == null ? '' : ' · ${widget.product.brand}'}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -178,9 +182,9 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                     decimal: true,
                   ),
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Порция',
-                    suffixText: 'г',
+                  decoration: InputDecoration(
+                    labelText: _isDrink ? 'Объём' : 'Порция',
+                    suffixText: _isDrink ? 'мл' : 'г',
                   ),
                 ),
               ),
@@ -196,10 +200,18 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
             ],
           ),
           const SizedBox(height: 14),
-          _MealChips(
-            selected: _meal,
-            onChanged: (meal) => setState(() => _meal = meal),
-          ),
+          if (_isDrink)
+            Text(
+              'Попадёт в «Напитки»',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            _MealChips(
+              selected: _meal,
+              onChanged: (meal) => setState(() => _meal = meal),
+            ),
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),

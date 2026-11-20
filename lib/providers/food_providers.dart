@@ -103,7 +103,7 @@ class FoodActions {
     final now = consumedAt ?? DateTime.now();
     final entry = FoodEntry.create(
       consumedAt: now,
-      mealType: mealType,
+      mealType: product.drinkKind == null ? mealType : MealType.drinks,
       name: product.name,
       brand: product.brand,
       barcode: product.barcode,
@@ -111,6 +111,7 @@ class FoodActions {
       facts: product.factsFor(grams),
       source: FoodSource.favorite,
       productId: product.id,
+      drinkKind: product.drinkKind,
     );
     await database.entries.insert(entry);
 

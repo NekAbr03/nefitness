@@ -18,6 +18,7 @@ class FoodProduct {
     this.brand,
     required this.per100,
     this.defaultGrams = defaultPortionGrams,
+    this.drinkKind,
     this.isFavorite = false,
     this.useCount = 0,
     this.lastUsedAt,
@@ -39,6 +40,10 @@ class FoodProduct {
   final NutritionFacts per100;
 
   final double defaultGrams;
+
+  /// Для напитка — вид; [per100] тогда на 100 мл, [defaultGrams] — мл.
+  final DrinkKind? drinkKind;
+
   final bool isFavorite;
   final int useCount;
   final DateTime? lastUsedAt;
@@ -65,6 +70,7 @@ class FoodProduct {
     Object? brand = _unset,
     NutritionFacts? per100,
     double? defaultGrams,
+    Object? drinkKind = _unset,
     bool? isFavorite,
     int? useCount,
     Object? lastUsedAt = _unset,
@@ -79,6 +85,9 @@ class FoodProduct {
       brand: identical(brand, _unset) ? this.brand : brand as String?,
       per100: per100 ?? this.per100,
       defaultGrams: defaultGrams ?? this.defaultGrams,
+      drinkKind: identical(drinkKind, _unset)
+          ? this.drinkKind
+          : drinkKind as DrinkKind?,
       isFavorite: isFavorite ?? this.isFavorite,
       useCount: useCount ?? this.useCount,
       lastUsedAt: identical(lastUsedAt, _unset)
@@ -101,6 +110,7 @@ class FoodProduct {
     'carbs_per_100g': per100.carbsG,
     'fiber_per_100g': per100.fiberG,
     'default_grams': defaultGrams,
+    'drink_kind': drinkKind?.code,
     'is_favorite': boolToInt(isFavorite),
     'use_count': useCount,
     'last_used_at': dateToMsOrNull(lastUsedAt),
@@ -122,6 +132,7 @@ class FoodProduct {
       fiberG: doubleOr(map['fiber_per_100g']),
     ),
     defaultGrams: doubleOr(map['default_grams'], defaultPortionGrams),
+    drinkKind: DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])),
     isFavorite: boolFrom(map['is_favorite']),
     useCount: intOr(map['use_count']),
     lastUsedAt: dateOrNull(map['last_used_at']),
@@ -140,6 +151,7 @@ class FoodProduct {
           other.brand == brand &&
           other.per100 == per100 &&
           other.defaultGrams == defaultGrams &&
+          other.drinkKind == drinkKind &&
           other.isFavorite == isFavorite &&
           other.useCount == useCount &&
           other.lastUsedAt == lastUsedAt &&
@@ -155,6 +167,7 @@ class FoodProduct {
     brand,
     per100,
     defaultGrams,
+    drinkKind,
     isFavorite,
     useCount,
     lastUsedAt,

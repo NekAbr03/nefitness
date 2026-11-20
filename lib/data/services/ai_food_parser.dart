@@ -1535,12 +1535,17 @@ $context
       kcal = protein * 4 + fat * 9 + carbs * 4;
     }
 
+    final drinkKind =
+        DrinkKind.tryFromCode(map['drink_kind']?.toString()) ??
+        _guessDrinkKind(name);
+
     final portion = (grams == null || grams <= 0)
-        ? FoodProduct.defaultPortionGrams
+        ? (drinkKind == null ? FoodProduct.defaultPortionGrams : 250.0)
         : grams.clamp(1, 5000).toDouble();
 
-    if (kcal <= 0) {
-      // Без калорий позиция бессмысленна — пропускаем.
+    if (kcal <= 0 && drinkKind == null) {
+      // Без калорий позиция бессмысленна — пропускаем. Напиток с 0 ккал
+      // (вода, чай без сахара) оставляем.
       return null;
     }
 
@@ -1554,7 +1559,53 @@ $context
         carbsG: carbs,
         fiberG: fiber,
       ),
+      drinkKind: drinkKind,
     );
+  }
+
+  /// Страховка, если модель не вернула drink_kind.
+  DrinkKind? _guessDrinkKind(String name) {
+    final text = name.toLowerCase();
+    bool hasAny(List<String> words) {
+      for (final word in words) {
+        final pattern = RegExp(
+          '(^|[^a-zа-яё0-9])${RegExp.escape(word)}([^a-zа-яё0-9]|\$)',
+          caseSensitive: false,
+          unicode: true,
+        );
+        if (pattern.hasMatch(text)) return true;
+      }
+      return false;
+    }
+
+    if (hasAny(const ['кола', 'cola', 'пепси', 'pepsi', 'спрайт', 'sprite'])) {
+      return DrinkKind.soda;
+    }
+    if (hasAny(const ['сок', 'juice', 'нектар', 'nectar'])) {
+      return DrinkKind.juice;
+    }
+    if (hasAny(const ['кофе', 'coffee', 'латте', 'latte', 'капучино'])) {
+      return DrinkKind.coffee;
+    }
+    if (hasAny(const ['чай', 'tea'])) return DrinkKind.tea;
+    if (hasAny(const ['вода', 'water'])) return DrinkKind.water;
+    if (hasAny(const [
+      'пиво',
+      'beer',
+      'вино',
+      'wine',
+      'водка',
+      'vodka',
+      'виски',
+      'whisky',
+      'whiskey',
+    ])) {
+      return DrinkKind.alcohol;
+    }
+    if (hasAny(const ['лимонад', 'lemonade', 'газировка'])) {
+      return DrinkKind.soda;
+    }
+    return null;
   }
 
   String _extractJson(String raw) {
@@ -1601,7 +1652,8 @@ $context
       "protein_g": 20,
       "fat_g": 10,
       "carbs_g": 5,
-      "fiber_g": 1
+      "fiber_g": 1,
+      "drink_kind": null
     }
   ],
   "advice": "одно короткое предложение, как сбалансировать остаток дня"
@@ -1614,6 +1666,11 @@ $context
 4. Числа — только числа, без единиц измерения и без строк.
 5. Не добавляй поля сверх схемы.
 6. Если еду распознать невозможно, верни items: [] и advice с просьбой уточнить.
+7. Напитки (кола, сок, кофе, чай, вода, пиво, вино, лимонад) тоже добавляй
+   в items. Для них grams — объём в мл, а drink_kind — одно из:
+   "water", "coffee", "tea", "soda", "juice", "alcohol", "other".
+   Для еды drink_kind: null. КБЖУ считай на весь указанный объём.
+8. Воду и чай без сахара можно добавлять с kcal: 0 — это нормально.
 ''';
 
   static const String _scalePrompt = '''

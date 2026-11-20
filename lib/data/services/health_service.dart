@@ -25,7 +25,10 @@ class HealthSyncResult {
 class HealthService {
   HealthService({Health? health}) : _health = health ?? Health();
 
-  static const List<HealthDataType> _readTypes = [
+  // SLEEP_IN_BED намеренно не запрашиваем: в health 13.3.2 его нет в
+  // HealthConstants.mapToType, из-за чего preparePermissionsList падает,
+  // а hasPermissions/requestAuthorization возвращают false.
+  static const List<HealthDataType> readTypes = [
     HealthDataType.STEPS,
     HealthDataType.ACTIVE_ENERGY_BURNED,
     HealthDataType.SLEEP_SESSION,
@@ -35,14 +38,12 @@ class HealthService {
     HealthDataType.SLEEP_DEEP,
     HealthDataType.SLEEP_LIGHT,
     HealthDataType.SLEEP_REM,
-    HealthDataType.SLEEP_IN_BED,
     HealthDataType.SLEEP_OUT_OF_BED,
     HealthDataType.SLEEP_UNKNOWN,
     HealthDataType.WORKOUT,
   ];
 
   static const List<HealthDataAccess> _readAccess = [
-    HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
@@ -81,11 +82,14 @@ class HealthService {
     try {
       await _ensureConfigured();
       final granted = await _health.hasPermissions(
-        _readTypes,
+        readTypes,
         permissions: _readAccess,
       );
       return granted ?? false;
     } on PlatformException {
+      return false;
+    } catch (_) {
+      // Плагин может бросить не PlatformException при несовместимом типе HC.
       return false;
     }
   }
@@ -95,10 +99,12 @@ class HealthService {
     try {
       await _ensureConfigured();
       return await _health.requestAuthorization(
-        _readTypes,
+        readTypes,
         permissions: _readAccess,
       );
     } on PlatformException {
+      return false;
+    } catch (_) {
       return false;
     }
   }
@@ -183,22 +189,9 @@ class HealthService {
   /// для границ «отбой/подъём». Логика агрегации и дедупликация источников —
   /// в [aggregateSleep].
   Future<_SleepSummary> _sleep(String day) async {
-    final points = await _health.getHealthDataFromTypes(
-      types: const [
-        HealthDataType.SLEEP_SESSION,
-        HealthDataType.SLEEP_ASLEEP,
-        HealthDataType.SLEEP_AWAKE,
-        HealthDataType.SLEEP_AWAKE_IN_BED,
-        HealthDataType.SLEEP_DEEP,
-        HealthDataType.SLEEP_LIGHT,
-        HealthDataType.SLEEP_REM,
-        HealthDataType.SLEEP_IN_BED,
-        HealthDataType.SLEEP_OUT_OF_BED,
-        HealthDataType.SLEEP_UNKNOWN,
-      ],
-      startTime: dayStart(day).subtract(const Duration(hours: 20)),
-      endTime: dayEnd(day).add(const Duration(hours: 6)),
-    );
+    final start = dayStart(day).subtract(const Duration(hours: 20));
+    final end = dayEnd(day).add(const Duration(hours: 6));
+    final points = await _readSleepPoints(start, end);
 
     final records = <SleepRecord>[];
     for (final point in points) {
@@ -223,6 +216,57 @@ class HealthService {
       minutes: stats.minutes,
       start: stats.start,
       end: stats.end,
+    );
+  }
+
+  /// Читает сон, постепенно сужая набор типов.
+  ///
+  /// Разные версии Health Connect поддерживают разные stage-типы. Если
+  /// полный набор падает, пробуем сессию + основные фазы, затем только сессию,
+  /// чтобы отсутствие одного типа не лишало пользователя всего сна.
+  Future<List<HealthDataPoint>> _readSleepPoints(
+    DateTime start,
+    DateTime end,
+  ) async {
+    const full = [
+      HealthDataType.SLEEP_SESSION,
+      HealthDataType.SLEEP_ASLEEP,
+      HealthDataType.SLEEP_AWAKE,
+      HealthDataType.SLEEP_AWAKE_IN_BED,
+      HealthDataType.SLEEP_DEEP,
+      HealthDataType.SLEEP_LIGHT,
+      HealthDataType.SLEEP_REM,
+      HealthDataType.SLEEP_OUT_OF_BED,
+      HealthDataType.SLEEP_UNKNOWN,
+    ];
+    const basic = [
+      HealthDataType.SLEEP_SESSION,
+      HealthDataType.SLEEP_ASLEEP,
+      HealthDataType.SLEEP_AWAKE,
+    ];
+
+    try {
+      return await _health.getHealthDataFromTypes(
+        types: full,
+        startTime: start,
+        endTime: end,
+      );
+    } catch (_) {
+      // Ниже — более совместимый набор.
+    }
+    try {
+      return await _health.getHealthDataFromTypes(
+        types: basic,
+        startTime: start,
+        endTime: end,
+      );
+    } catch (_) {
+      // Последний шанс — только сессия.
+    }
+    return _health.getHealthDataFromTypes(
+      types: const [HealthDataType.SLEEP_SESSION],
+      startTime: start,
+      endTime: end,
     );
   }
 
