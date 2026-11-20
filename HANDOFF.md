@@ -166,6 +166,7 @@
   Services, с виджетом). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
   Tailscale), Taildrop, ADB или GitHub Actions
   (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
+  Текущий SHA256: `7C41F5B5EB26C4E43DAF854364CC518A571AD7DF7614142113B84335A1DA79A9`.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
   `cmd.exe` вместо `sh` для Windows). Сессия трекается, трейлер
   `Entire-Checkpoint` в коммиты добавляется, но чекпоинт не собирается:
