@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **62**, `flutter analyze` чисто.
+- Тесты: **63**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -43,14 +43,15 @@
 
 **Тренер (чат)**
 - История в SQLite, Markdown, фото (vision), быстрые промпты, очистка.
-- Tool calling (11 инструментов): профиль, замеры, питание, HC, тренировки,
-  недельный план, график смен, поиск продуктов + память (`remember_fact`,
-  `forget_fact`, `get_memory`). При отказе провайдера — fallback на
-  расширенный контекст.
+- Tool calling (12 инструментов): профиль, замеры, питание, HC, тренировки,
+  недельный план, график смен, календарь, поиск продуктов + память
+  (`remember_fact`, `forget_fact`, `get_memory`). При отказе провайдера —
+  fallback на расширенный контекст.
 - Действия с подтверждением: `set_weight`, `update_week`, `update_program`,
   `update_today`, `set_workout_note`, `update_profile` (дефицит, белок,
   активность, рост, год рождения, рабочее окно, формат смен/5-2),
-  `save_memory` (запасной путь, если tools недоступны).
+  `save_memory` (запасной путь, если tools недоступны),
+  `add_calendar_event` (событие/напоминание в Android-календаре).
 - **Память тренера**: таблица `coach_memory`, уникальный `key` — повторное
   сохранение перезаписывает факт, а не копит дубли. Лимит 80 фактов × 2000
   символов, дайджест в промпте ≤ 3200 символов. Экран «Память тренера»:
@@ -60,6 +61,22 @@
   текущего дня (последние 12) + дайджест памяти. Вчерашняя история остаётся
   видимой локально, но провайдеру не отправляется. В чате есть баннер-
   объяснение.
+
+**Календарь и напоминания**
+- Android Calendar Provider через MethodChannel `nefitness/calendar`
+  (`CalendarBridge.kt`): список календарей, чтение событий, создание события
+  с reminder, удаление. Без Google OAuth.
+- Кэш `calendar_events` в SQLite, окно −7…+45 дней, синхронизация не чаще
+  раза в 5 минут. Контекст тренера видит события на 7 дней вперёд.
+- Настройки: Настройки → Календарь — подключение, выбор календаря для записи,
+  обновление, напоминания за 15/30/60/120/180 минут.
+- Кнопка «Добавить в календарь» на сегодняшней тренировке: дата, время,
+  длительность, событие + локальное уведомление.
+- `flutter_local_notifications` + `timezone`; канал «Тренировки», inexact
+  alarms (без разрешения на точные будильники), восстановление после
+  перезагрузки.
+- Разрешения: `READ_CALENDAR`, `WRITE_CALENDAR`, `POST_NOTIFICATIONS`,
+  `RECEIVE_BOOT_COMPLETED`; desugaring в `build.gradle.kts`.
 
 **Настройки**
 - 18 провайдеров с официальными Base URL (Google Gemini, OpenAI, DeepSeek,
@@ -83,15 +100,19 @@
   `design/tokens.json`, `design/README.md` (импорт в Figma через SVG +
   Tokens Studio).
 
-## База (schema v9)
+## База (schema v10)
 
 `user_profile`, `measurements`, `food_products`, `food_entries`, `health_days`
 (+workout_count/minutes), `workout_sessions`, `exercise_logs`, `app_settings`
-(+work hours/pattern), `work_schedule`, `chat_messages` (+actions_json/applied),
-`exercise_catalog`, `workout_plan_items`, `workout_calendar`,
-`workout_programs`, `workout_day_overrides`, `coach_notes`, `coach_memory`.
+(+work hours/pattern, calendar settings), `work_schedule`, `chat_messages`
+(+actions_json/applied), `exercise_catalog`, `workout_plan_items`,
+`workout_calendar`, `workout_programs`, `workout_day_overrides`, `coach_notes`,
+`coach_memory`, `calendar_events`.
 `coach_memory`: `id`, `key UNIQUE`, `category`, `value`, `source`,
 `created_at`, `updated_at`; индекс по `updated_at`.
+`calendar_events`: `event_id`, `calendar_id`, `calendar_name`, `title`,
+`start_at`, `end_at`, `all_day`, `location`, `description`, `availability`,
+`synced_at`; индекс по `start_at`.
 
 Важно:
 - Android `execSQL` выполняет один statement за вызов — все сиды разбиты.
@@ -100,7 +121,7 @@
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → 76 МБ. Для телефона:
+- APK: `flutter build apk --release` → 77.9 МБ. Для телефона:
   `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi / Tailscale), Taildrop, ADB или
   GitHub Actions (`.github/workflows/android-apk.yml`). Подробно —
   `docs/APK_DELIVERY.md`.
@@ -114,12 +135,12 @@
 
 ## Дальше (согласовано)
 
-1. **Календарь Android** (Calendar Provider, без OAuth): чтение событий,
-   кэш в SQLite, контекст/инструмент тренера, создание события тренировки
-   с напоминанием. Пользователь выбрал Android-календарь.
-2. **Напоминания**: событие в календаре + локальное уведомление.
-3. **Облачные бэкапы**: WebDAV и Google Drive (`drive.file`), шифрование
+1. **Календарь Android** — сделано: чтение событий, кэш, контекст/инструмент
+   тренера, создание события тренировки с напоминанием, настройки, локальные
+   уведомления.
+2. **Облачные бэкапы**: WebDAV и Google Drive (`drive.file`), шифрование
    JSON паролем, автобэкап по расписанию. Пользователь выбрал оба сервиса.
-4. Больше двух программ (схема допускает id 1..8, UI — две).
-5. Графики КБЖУ/дефицита за период на «Прогрессе».
-6. Entire: обновить OpenCode CLI/Desktop или ждать фикс.
+   Для Google Drive нужен OAuth client ID (Android) + SHA-1 приложения.
+3. Больше двух программ (схема допускает id 1..8, UI — две).
+4. Графики КБЖУ/дефицита за период на «Прогрессе».
+5. Entire: обновить OpenCode CLI/Desktop или ждать фикс.
