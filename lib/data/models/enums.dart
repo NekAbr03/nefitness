@@ -21,7 +21,8 @@ enum MealType {
   breakfast('breakfast', 'Завтрак', 0),
   lunch('lunch', 'Обед', 1),
   dinner('dinner', 'Ужин', 2),
-  snack('snack', 'Перекус', 3);
+  snack('snack', 'Перекус', 3),
+  drinks('drinks', 'Напитки', 4);
 
   const MealType(this.code, this.label, this.order);
 
@@ -34,6 +35,36 @@ enum MealType {
       if (value.code == code) return value;
     }
     return MealType.snack;
+  }
+}
+
+/// Вид напитка. Вода учитывается отдельно для виджета и нормы гидратации.
+enum DrinkKind {
+  water('water', 'Вода', 0),
+  coffee('coffee', 'Кофе', 2),
+  tea('tea', 'Чай', 1),
+  alcohol('alcohol', 'Алкоголь', 0),
+  other('other', 'Другое', 0);
+
+  const DrinkKind(this.code, this.label, this.defaultKcalPer100Ml);
+
+  final String code;
+  final String label;
+
+  /// Ориентир для автоподстановки калорий; пользователь может изменить.
+  final int defaultKcalPer100Ml;
+
+  bool get isWater => this == DrinkKind.water;
+
+  static DrinkKind? tryFromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return null;
+  }
+
+  static DrinkKind fromCode(String? code) {
+    return tryFromCode(code) ?? DrinkKind.other;
   }
 }
 

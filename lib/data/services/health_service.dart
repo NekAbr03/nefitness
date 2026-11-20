@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 
 import '../../core/day_key.dart';
+import '../../core/sleep_stats.dart';
 import '../db/app_database.dart';
 import '../models/dashboard_data.dart';
 import '../models/health_day.dart';
@@ -28,10 +29,28 @@ class HealthService {
     HealthDataType.STEPS,
     HealthDataType.ACTIVE_ENERGY_BURNED,
     HealthDataType.SLEEP_SESSION,
+    HealthDataType.SLEEP_ASLEEP,
+    HealthDataType.SLEEP_AWAKE,
+    HealthDataType.SLEEP_AWAKE_IN_BED,
+    HealthDataType.SLEEP_DEEP,
+    HealthDataType.SLEEP_LIGHT,
+    HealthDataType.SLEEP_REM,
+    HealthDataType.SLEEP_IN_BED,
+    HealthDataType.SLEEP_OUT_OF_BED,
+    HealthDataType.SLEEP_UNKNOWN,
     HealthDataType.WORKOUT,
   ];
 
   static const List<HealthDataAccess> _readAccess = [
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
+    HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
     HealthDataAccess.READ,
@@ -159,102 +178,67 @@ class HealthService {
 
   /// Сон, который закончился в выбранный день.
   ///
-  /// Такой критерий работает и для обычной ночи (уснул вчера, встал сегодня),
-  /// и для сменного графика (лёг утром, встал днём). GadgetBridge и разные
-  /// часы пишут сон по-разному: сессией (`SLEEP_SESSION`), фазами
-  /// (`SLEEP_ASLEEP`) или временем в постели — читаем все три типа, берём
-  /// самый содержательный набор и объединяем пересекающиеся интервалы.
+  /// Health Connect хранит и сессию целиком, и её фазы. Сессия включает
+  /// ночные пробуждения, поэтому для длительности берём фазы сна, а сессию —
+  /// для границ «отбой/подъём». Логика агрегации и дедупликация источников —
+  /// в [aggregateSleep].
   Future<_SleepSummary> _sleep(String day) async {
-    final windowStart = dayStart(day).subtract(const Duration(hours: 20));
-    final windowEnd = dayEnd(day).add(const Duration(hours: 6));
-
     final points = await _health.getHealthDataFromTypes(
       types: const [
         HealthDataType.SLEEP_SESSION,
         HealthDataType.SLEEP_ASLEEP,
+        HealthDataType.SLEEP_AWAKE,
         HealthDataType.SLEEP_AWAKE_IN_BED,
+        HealthDataType.SLEEP_DEEP,
+        HealthDataType.SLEEP_LIGHT,
+        HealthDataType.SLEEP_REM,
+        HealthDataType.SLEEP_IN_BED,
+        HealthDataType.SLEEP_OUT_OF_BED,
+        HealthDataType.SLEEP_UNKNOWN,
       ],
-      startTime: windowStart,
-      endTime: windowEnd,
+      startTime: dayStart(day).subtract(const Duration(hours: 20)),
+      endTime: dayEnd(day).add(const Duration(hours: 6)),
     );
 
-    final sessions = <_Interval>[];
-    final asleep = <_Interval>[];
-    final inBed = <_Interval>[];
-
+    final records = <SleepRecord>[];
     for (final point in points) {
-      // Берём только сон, завершившийся в этот локальный день.
-      if (point.dateTo.isBefore(dayStart(day)) ||
-          point.dateTo.isAfter(dayEnd(day))) {
-        continue;
-      }
-      final interval = _Interval(point.dateFrom, point.dateTo);
-      switch (point.type) {
-        case HealthDataType.SLEEP_SESSION:
-          sessions.add(interval);
-        case HealthDataType.SLEEP_ASLEEP:
-          asleep.add(interval);
-        case HealthDataType.SLEEP_AWAKE_IN_BED:
-          inBed.add(interval);
-        default:
-          break;
-      }
+      final kind = _sleepKind(point.type);
+      if (kind == null) continue;
+      records.add(
+        SleepRecord(
+          source: point.sourceName,
+          kind: kind,
+          start: point.dateFrom,
+          end: point.dateTo,
+        ),
+      );
     }
 
-    final source = sessions.isNotEmpty
-        ? sessions
-        : asleep.isNotEmpty
-        ? asleep
-        : inBed;
-    if (source.isEmpty) return const _SleepSummary();
-
-    final merged = _merge(source, windowStart, windowEnd);
-    if (merged.isEmpty) return const _SleepSummary();
-
-    final minutes = merged.fold<int>(
-      0,
-      (sum, interval) => sum + interval.durationMinutes,
+    final stats = aggregateSleep(
+      records,
+      dayStart: dayStart(day),
+      dayEnd: dayEnd(day),
     );
-    final capped = minutes.clamp(0, 16 * 60);
-
     return _SleepSummary(
-      minutes: capped == 0 ? null : capped,
-      start: merged.first.start,
-      end: merged.last.end,
+      minutes: stats.minutes,
+      start: stats.start,
+      end: stats.end,
     );
   }
 
-  /// Обрезает интервалы окном ночи и склеивает пересекающиеся.
-  List<_Interval> _merge(
-    List<_Interval> intervals,
-    DateTime windowStart,
-    DateTime windowEnd,
-  ) {
-    final clipped = <_Interval>[];
-    for (final interval in intervals) {
-      final start = interval.start.isBefore(windowStart)
-          ? windowStart
-          : interval.start;
-      final end = interval.end.isAfter(windowEnd) ? windowEnd : interval.end;
-      if (end.isAfter(start)) clipped.add(_Interval(start, end));
-    }
-    if (clipped.isEmpty) return const [];
-
-    clipped.sort((a, b) => a.start.compareTo(b.start));
-    final merged = <_Interval>[clipped.first];
-    for (final interval in clipped.skip(1)) {
-      final last = merged.last;
-      if (!interval.start.isAfter(last.end)) {
-        final extendedEnd = interval.end.isAfter(last.end)
-            ? interval.end
-            : last.end;
-        merged[merged.length - 1] = _Interval(last.start, extendedEnd);
-      } else {
-        merged.add(interval);
-      }
-    }
-    return merged;
-  }
+  SleepKind? _sleepKind(HealthDataType type) => switch (type) {
+    HealthDataType.SLEEP_SESSION => SleepKind.session,
+    HealthDataType.SLEEP_ASLEEP => SleepKind.asleep,
+    HealthDataType.SLEEP_DEEP => SleepKind.deep,
+    HealthDataType.SLEEP_LIGHT => SleepKind.light,
+    HealthDataType.SLEEP_REM => SleepKind.rem,
+    HealthDataType.SLEEP_UNKNOWN => SleepKind.unknown,
+    HealthDataType.SLEEP_AWAKE ||
+    HealthDataType.SLEEP_AWAKE_IN_BED => SleepKind.awake,
+    HealthDataType.SLEEP_IN_BED => SleepKind.inBed,
+    HealthDataType.SLEEP_OUT_OF_BED => SleepKind.outOfBed,
+    _ => null,
+  };
 
   /// Тренировки из Health Connect (GadgetBridge пишет их как exercise sessions).
   ///
@@ -281,15 +265,6 @@ class HealthService {
 
     return _WorkoutSummary(count: count, minutes: minutes);
   }
-}
-
-class _Interval {
-  const _Interval(this.start, this.end);
-
-  final DateTime start;
-  final DateTime end;
-
-  int get durationMinutes => end.difference(start).inMinutes;
 }
 
 class _SleepSummary {

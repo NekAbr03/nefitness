@@ -207,4 +207,13 @@ void main() {
     expect(BackupProvider.fromCode('google_drive'), BackupProvider.folder);
     expect(BackupProvider.fromCode('folder'), BackupProvider.folder);
   });
+
+  test('напитки: тип напитка и приём пищи разбираются из кода', () {
+    expect(MealType.fromCode('drinks'), MealType.drinks);
+    expect(MealType.drinks.label, 'Напитки');
+    expect(DrinkKind.tryFromCode('water'), DrinkKind.water);
+    expect(DrinkKind.tryFromCode('coffee'), DrinkKind.coffee);
+    expect(DrinkKind.tryFromCode('unknown'), isNull);
+    expect(DrinkKind.fromCode(null), DrinkKind.other);
+  });
 }

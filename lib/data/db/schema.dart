@@ -552,3 +552,20 @@ Future<void> upgradeToV12(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 13: напитки. Хранятся в дневнике (`food_entries`), чтобы
+/// калории и объём сразу попадали в агрегаты; `drink_kind` отличает их от еды.
+const List<String> kSchemaV13 = <String>[
+  "ALTER TABLE ${Tables.foodEntries} ADD COLUMN drink_kind TEXT",
+  '''
+  CREATE INDEX idx_food_entries_drink
+    ON ${Tables.foodEntries} (day, drink_kind)
+    WHERE drink_kind IS NOT NULL
+  ''',
+];
+
+Future<void> upgradeToV13(DatabaseExecutor db) async {
+  for (final statement in kSchemaV13) {
+    await db.execute(statement);
+  }
+}

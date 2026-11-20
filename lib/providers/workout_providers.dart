@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +10,7 @@ import '../data/models/workout_day_override.dart';
 import '../data/models/workout_plan_item.dart';
 import '../data/models/workout_week_day.dart';
 import 'app_providers.dart';
+import 'widget_providers.dart';
 
 /// Выбранный день недели (1 — понедельник … 7 — воскресенье).
 final selectedWeekdayProvider =
@@ -320,6 +323,7 @@ class WorkoutActions {
   Future<void> saveWeek(Iterable<WorkoutWeekDay> days) async {
     await _ref.read(appDatabaseProvider).workoutPlans.saveWeek(days);
     _ref.invalidate(workoutWeekProvider);
+    _refreshWidget();
   }
 
   Future<void> applyWeekSplit(ParsedWeekSplit split) async {
@@ -355,6 +359,7 @@ class WorkoutActions {
     refresh(1);
     refresh(2);
     _ref.invalidate(workoutWeekProvider);
+    _refreshWidget();
   }
 
   Future<void> renameProgram(int id, String name) async {
@@ -362,6 +367,11 @@ class WorkoutActions {
     _ref.invalidate(workoutProgramsProvider);
     _ref.invalidate(selectedWorkoutProvider);
     _ref.invalidate(todayOverrideProvider);
+    _refreshWidget();
+  }
+
+  void _refreshWidget() {
+    unawaited(_ref.read(widgetServiceProvider).update());
   }
 
   Future<void> setCompleted(int programDay, {required bool completed}) async {

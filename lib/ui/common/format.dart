@@ -29,6 +29,18 @@ String formatGrams(double value) {
 
 String formatWeight(double value) => value.toStringAsFixed(1);
 
+/// 250 → «250 мл», 1250 → «1,25 л».
+String formatMl(double value) => '${value.round()} мл';
+
+String formatLiters(double ml) {
+  final liters = ml / 1000;
+  var text = liters.toStringAsFixed(liters >= 10 ? 0 : 2);
+  if (text.contains('.')) {
+    text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+  return '${text.replaceAll('.', ',')} л';
+}
+
 /// 9120 → «9 120».
 String formatSteps(int value) {
   final digits = value.abs().toString();

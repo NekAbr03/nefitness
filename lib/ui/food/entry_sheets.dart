@@ -273,7 +273,11 @@ class _EditEntrySheetState extends ConsumerState<EditEntrySheet> {
 
   Future<void> _save() async {
     if (_grams <= 0) {
-      setState(() => _error = 'Укажите вес порции');
+      setState(
+        () => _error = widget.entry.isDrink
+            ? 'Укажите объём напитка'
+            : 'Укажите вес порции',
+      );
       return;
     }
     final name = _nameController.text.trim();
@@ -357,7 +361,7 @@ class _EditEntrySheetState extends ConsumerState<EditEntrySheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Изменить запись',
+            widget.entry.isDrink ? 'Изменить напиток' : 'Изменить запись',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -373,24 +377,28 @@ class _EditEntrySheetState extends ConsumerState<EditEntrySheet> {
             controller: _gramsController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Порция',
-              suffixText: 'г',
+            decoration: InputDecoration(
+              labelText: widget.entry.isDrink ? 'Объём' : 'Порция',
+              suffixText: widget.entry.isDrink ? 'мл' : 'г',
             ),
           ),
           const SizedBox(height: 10),
           Text(
-            '${formatKcal(facts.kcal)} ккал · Б ${formatGrams(facts.proteinG)} · '
-            'Ж ${formatGrams(facts.fatG)} · У ${formatGrams(facts.carbsG)}',
+            widget.entry.isDrink
+                ? '${formatKcal(facts.kcal)} ккал'
+                : '${formatKcal(facts.kcal)} ккал · Б ${formatGrams(facts.proteinG)} · '
+                      'Ж ${formatGrams(facts.fatG)} · У ${formatGrams(facts.carbsG)}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 14),
-          _MealChips(
-            selected: _meal,
-            onChanged: (meal) => setState(() => _meal = meal),
-          ),
+          if (!widget.entry.isDrink) ...[
+            const SizedBox(height: 14),
+            _MealChips(
+              selected: _meal,
+              onChanged: (meal) => setState(() => _meal = meal),
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
@@ -764,11 +772,12 @@ class _MealChips extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final meal in MealType.values)
-          ChoiceChip(
-            label: Text(meal.label),
-            selected: selected == meal,
-            onSelected: (_) => onChanged(meal),
-          ),
+          if (meal != MealType.drinks)
+            ChoiceChip(
+              label: Text(meal.label),
+              selected: selected == meal,
+              onSelected: (_) => onChanged(meal),
+            ),
       ],
     );
   }

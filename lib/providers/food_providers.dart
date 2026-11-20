@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/enums.dart';
 import '../data/models/food_entry.dart';
 import '../data/models/food_product.dart';
+import '../data/models/nutrition_facts.dart';
 import '../data/models/parsed_meal.dart';
 import '../data/services/ai_food_parser.dart';
 import '../data/services/open_food_facts_service.dart';
 import 'app_providers.dart';
 import 'dashboard_providers.dart';
+import 'widget_providers.dart';
 
 final aiFoodParserProvider = Provider<AiFoodParser>((ref) => AiFoodParser());
 
@@ -117,6 +121,40 @@ class FoodActions {
     refresh();
   }
 
+  /// Добавляет напиток в дневник. Для напитков `grams` — это объём в мл.
+  Future<FoodEntry> addDrink({
+    required DrinkKind kind,
+    required double volumeMl,
+    double? kcal,
+    String? name,
+    DateTime? consumedAt,
+  }) async {
+    final now = consumedAt ?? DateTime.now();
+    final volume = volumeMl <= 0 ? 250.0 : volumeMl;
+    final calories = kcal ?? kind.defaultKcalPer100Ml * volume / 100;
+    final title = name?.trim();
+    final entry = FoodEntry.create(
+      consumedAt: now,
+      mealType: MealType.drinks,
+      name: title == null || title.isEmpty ? kind.label : title,
+      grams: volume,
+      facts: NutritionFacts(kcal: calories < 0 ? 0 : calories),
+      source: FoodSource.manual,
+      drinkKind: kind,
+    );
+    await _ref.read(appDatabaseProvider).entries.insert(entry);
+    refresh();
+    return entry;
+  }
+
+  Future<FoodEntry> addWater(double volumeMl, {DateTime? consumedAt}) {
+    return addDrink(
+      kind: DrinkKind.water,
+      volumeMl: volumeMl,
+      consumedAt: consumedAt,
+    );
+  }
+
   Future<void> updateEntry(FoodEntry entry) async {
     await _ref.read(appDatabaseProvider).entries.update(entry);
     refresh();
@@ -145,5 +183,6 @@ class FoodActions {
     _ref.invalidate(quickProductsProvider);
     _ref.invalidate(dashboardProvider);
     _ref.invalidate(dailyNutritionProvider);
+    unawaited(_ref.read(widgetServiceProvider).update());
   }
 }

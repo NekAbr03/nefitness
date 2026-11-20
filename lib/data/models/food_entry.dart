@@ -25,6 +25,7 @@ class FoodEntry {
     this.source = FoodSource.manual,
     this.productId,
     this.photoPath,
+    this.drinkKind,
     required this.createdAt,
   });
 
@@ -40,6 +41,7 @@ class FoodEntry {
     FoodSource source = FoodSource.manual,
     int? productId,
     String? photoPath,
+    DrinkKind? drinkKind,
     DateTime? createdAt,
   }) {
     return FoodEntry(
@@ -55,6 +57,7 @@ class FoodEntry {
       source: source,
       productId: productId,
       photoPath: photoPath,
+      drinkKind: drinkKind,
       createdAt: createdAt ?? consumedAt,
     );
   }
@@ -73,7 +76,14 @@ class FoodEntry {
   final FoodSource source;
   final int? productId;
   final String? photoPath;
+
+  /// Для напитков — вид; null для еды. [grams] у напитка означает объём в мл.
+  final DrinkKind? drinkKind;
   final DateTime createdAt;
+
+  bool get isDrink => drinkKind != null;
+
+  double get volumeMl => grams;
 
   double get kcal => facts.kcal;
 
@@ -96,6 +106,7 @@ class FoodEntry {
     FoodSource? source,
     Object? productId = _unset,
     Object? photoPath = _unset,
+    Object? drinkKind = _unset,
     DateTime? createdAt,
   }) {
     final nextConsumedAt = consumedAt ?? this.consumedAt;
@@ -116,6 +127,9 @@ class FoodEntry {
       photoPath: identical(photoPath, _unset)
           ? this.photoPath
           : photoPath as String?,
+      drinkKind: identical(drinkKind, _unset)
+          ? this.drinkKind
+          : drinkKind as DrinkKind?,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -137,6 +151,7 @@ class FoodEntry {
     'source': source.code,
     'product_id': productId,
     'photo_path': photoPath,
+    'drink_kind': drinkKind?.code,
     'created_at': dateToMs(createdAt),
   };
 
@@ -161,6 +176,7 @@ class FoodEntry {
       source: FoodSource.fromCode(stringOrNull(map['source'])),
       productId: intOrNull(map['product_id']),
       photoPath: stringOrNull(map['photo_path']),
+      drinkKind: DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])),
       createdAt: dateOrNull(map['created_at']) ?? consumedAt,
     );
   }
@@ -181,6 +197,7 @@ class FoodEntry {
           other.source == source &&
           other.productId == productId &&
           other.photoPath == photoPath &&
+          other.drinkKind == drinkKind &&
           other.createdAt == createdAt;
 
   @override
@@ -197,6 +214,7 @@ class FoodEntry {
     source,
     productId,
     photoPath,
+    drinkKind,
     createdAt,
   );
 }

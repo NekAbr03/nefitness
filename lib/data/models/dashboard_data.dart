@@ -101,4 +101,11 @@ class DashboardData {
 
   /// true, если данных о весе нет и дашборд просит его указать.
   bool get needsWeight => latestMeasurement == null;
+
+  /// Ориентир по воде: 30 мл на кг веса, но не меньше 1,5 и не больше 4 л.
+  int get waterGoalMl {
+    final weight = latestMeasurement?.weightKg;
+    if (weight == null || weight <= 0) return 2000;
+    return (weight * 30).round().clamp(1500, 4000).toInt();
+  }
 }

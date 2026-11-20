@@ -7,6 +7,8 @@ Features:
 • Food diary with calories and macros, quick add, barcode scanning and meal
   recognition from text or a photo.
 • Weight, body fat and muscle mass measurements with progress charts.
+• Water and drinks tracking: coffee, tea, alcohol; calories count in the day.
+• Home screen widget: calories, steps, water and today's workout.
 • Two workout programs, a weekly schedule, set and rest timers.
 • Health Connect: steps, active calories, sleep and workouts.
 • AI coach with your own API key: remembers important facts, sees your calendar,

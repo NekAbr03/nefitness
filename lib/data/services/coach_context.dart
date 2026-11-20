@@ -164,6 +164,25 @@ class CoachContextBuilder {
       '(${totals.entryCount} записей).',
     );
 
+    final waterMl = await _db.entries.waterMlForDay(key);
+    final otherDrinks = <DrinkKind, double>{};
+    for (final drink in await _db.entries.drinksForDay(key)) {
+      final kind = drink.drinkKind;
+      if (kind == null || kind == DrinkKind.water) continue;
+      otherDrinks.update(
+        kind,
+        (value) => value + drink.volumeMl,
+        ifAbsent: () => drink.volumeMl,
+      );
+    }
+    buffer.writeln('Вода сегодня: ${waterMl.round()} мл.');
+    if (otherDrinks.isNotEmpty) {
+      buffer.writeln(
+        'Другие напитки: '
+        '${otherDrinks.entries.map((entry) => '${entry.key.label.toLowerCase()} ${entry.value.round()} мл').join(', ')}.',
+      );
+    }
+
     if (sessions.isEmpty) {
       buffer.writeln('Тренировки: завершённых сессий пока нет.');
     } else {

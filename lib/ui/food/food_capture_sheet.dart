@@ -598,11 +598,12 @@ class _MealSelector extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final meal in MealType.values)
-          ChoiceChip(
-            label: Text(meal.label),
-            selected: selected == meal,
-            onSelected: (_) => onChanged(meal),
-          ),
+          if (meal != MealType.drinks)
+            ChoiceChip(
+              label: Text(meal.label),
+              selected: selected == meal,
+              onSelected: (_) => onChanged(meal),
+            ),
       ],
     );
   }

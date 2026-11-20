@@ -13,8 +13,10 @@ import '../../providers/food_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../common/format.dart';
 import '../food/entry_sheets.dart';
+import '../food/drink_sheet.dart';
 import '../food/food_capture_sheet.dart';
 import 'widgets/calorie_summary_card.dart';
+import 'widgets/drink_card.dart';
 import 'widgets/health_card.dart';
 import 'widgets/meal_section.dart';
 
@@ -83,6 +85,26 @@ class DashboardScreen extends ConsumerWidget {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Не удалось удалить: $error')),
+      );
+    }
+  }
+
+  Future<void> _addWater(
+    BuildContext context,
+    WidgetRef ref,
+    String day,
+    double ml,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final at = day == todayKey()
+        ? DateTime.now()
+        : dayStart(day).add(const Duration(hours: 12));
+    try {
+      await ref.read(foodActionsProvider).addWater(ml, consumedAt: at);
+      messenger.showSnackBar(SnackBar(content: Text('+${ml.round()} мл воды')));
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Не удалось добавить воду: $error')),
       );
     }
   }
@@ -180,6 +202,8 @@ class DashboardScreen extends ConsumerWidget {
                     onConnect: () => _connectHealth(context, ref),
                     onRefresh: () => _refresh(ref),
                     onDeleteEntry: (entry) => _deleteEntry(context, ref, entry),
+                    onAddWater: (ml) => _addWater(context, ref, value.day, ml),
+                    onAddDrink: () => showDrinkSheet(context, day: value.day),
                   ),
                 ),
               ),
@@ -327,6 +351,8 @@ class _DashboardBody extends StatelessWidget {
     required this.onConnect,
     required this.onRefresh,
     required this.onDeleteEntry,
+    required this.onAddWater,
+    required this.onAddDrink,
   });
 
   final DashboardData data;
@@ -335,11 +361,14 @@ class _DashboardBody extends StatelessWidget {
   final Future<void> Function() onConnect;
   final VoidCallback onRefresh;
   final ValueChanged<FoodEntry> onDeleteEntry;
+  final ValueChanged<double> onAddWater;
+  final VoidCallback onAddDrink;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final day = data.day;
+    final drinks = entries.where((entry) => entry.isDrink).toList();
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -351,6 +380,13 @@ class _DashboardBody extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         HealthCard(data: data, onConnect: onConnect, onRefresh: onRefresh),
+        const SizedBox(height: 12),
+        DrinkCard(
+          drinks: drinks,
+          goalMl: data.waterGoalMl,
+          onAddWater: onAddWater,
+          onAddDrink: onAddDrink,
+        ),
         if (quickProducts.isNotEmpty) ...[
           const SizedBox(height: 16),
           _QuickProductsRow(products: quickProducts, day: day),
@@ -384,8 +420,9 @@ class _DashboardBody extends StatelessWidget {
               entries: entries
                   .where((entry) => entry.mealType == meal)
                   .toList(),
-              onAdd: () =>
-                  showFoodCaptureSheet(context, initialMeal: meal, day: day),
+              onAdd: () => meal == MealType.drinks
+                  ? showDrinkSheet(context, day: day)
+                  : showFoodCaptureSheet(context, initialMeal: meal, day: day),
               onEdit: (entry) => showEditEntrySheet(context, entry),
               onDelete: onDeleteEntry,
             ),

@@ -72,6 +72,30 @@ class FoodEntryDao {
     return rows.map(FoodEntry.fromMap).toList(growable: false);
   }
 
+  /// Напитки за день в порядке добавления.
+  Future<List<FoodEntry>> drinksForDay(String day) async {
+    final rows = await _db.query(
+      Tables.foodEntries,
+      where: 'day = ? AND drink_kind IS NOT NULL',
+      whereArgs: [day],
+      orderBy: 'consumed_at ASC, id ASC',
+    );
+    return rows.map(FoodEntry.fromMap).toList(growable: false);
+  }
+
+  /// Выпитая вода за день в миллилитрах — для карточки и виджета.
+  Future<double> waterMlForDay(String day) async {
+    final result = await _db.rawQuery(
+      '''
+      SELECT COALESCE(SUM(grams), 0) AS ml
+      FROM ${Tables.foodEntries}
+      WHERE day = ? AND drink_kind = ?
+      ''',
+      [day, DrinkKind.water.code],
+    );
+    return (result.first['ml'] as num?)?.toDouble() ?? 0;
+  }
+
   Future<List<FoodEntry>> lastForProduct(int productId, {int limit = 3}) async {
     final rows = await _db.query(
       Tables.foodEntries,

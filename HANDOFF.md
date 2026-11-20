@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **66**, `flutter analyze` чисто.
+- Тесты: **78**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -21,9 +21,24 @@
   JSON, предпросмотр с правкой граммов, автодобавление в библиотеку продуктов.
 - Кнопка демо-дней удалена: тестовые дни уже добавлены, сервис и UI убраны.
 
+**Напитки и виджет**
+- Напитки — записи в `food_entries` с `drink_kind`: вода, кофе, чай, алкоголь,
+  другое. Калории входят в дневной итог, объём хранится в `grams` (мл).
+- Карточка «Вода» на дашборде: цель 30 мл/кг, прогресс, +250/+500 мл,
+  быстрый лист напитка (объём, калории, название) и чипы других напитков.
+- Секция «Напитки» в дневнике; редактирование и удаление как у еды.
+- Домашний виджет `NeFitnessWidgetProvider`: калории/цель, шаги, вода,
+  тренировка на сегодня. Данные пишет `WidgetService` через `home_widget`,
+  обновление — при старте/резюме, после еды и напитков, смены расписания.
+- Настройки → Виджет → «Добавить виджет» (pin request, Android 8+).
+
 **Health Connect**
-- Шаги, активные ккал, сон (`SLEEP_SESSION` + `SLEEP_ASLEEP` + in-bed, union,
-  «сон, закончившийся в этот день»), тренировки (`WORKOUT`, READ_EXERCISE).
+- Шаги, активные ккал, сон, тренировки (`WORKOUT`, READ_EXERCISE).
+- Сон: читаются сессия и все фазы (`SLEEP_ASLEEP`, `SLEEP_DEEP`, `SLEEP_LIGHT`,
+  `SLEEP_REM`, `SLEEP_AWAKE` и др.). Длительность считается по фазам сна, а не
+  по времени в постели; сессия нужна для границ «отбой/подъём» и как fallback
+  с вычитанием бодрствования. Дубли одной ночи из разных приложений не
+  суммируются. Логика — `lib/core/sleep_stats.dart`, тесты — `test/sleep_stats_test.dart`.
 - Новые разрешения требуют повторной выдачи в HC.
 
 **Замеры и прогресс**
@@ -123,12 +138,12 @@
 - Календарь: если он подключён, смены берутся из событий; ручной импорт
   отключается (выбор «Из календаря / Вручную»).
 
-## База (schema v12)
+## База (schema v13)
 
-`user_profile`, `measurements`, `food_products`, `food_entries`, `health_days`
-(+workout_count/minutes), `workout_sessions`, `exercise_logs`, `app_settings`
-(+work hours/pattern, calendar settings, backup settings), `work_schedule`,
-`chat_messages` (+actions_json/applied), `exercise_catalog`,
+`user_profile`, `measurements`, `food_products`, `food_entries` (+`drink_kind`),
+`health_days` (+workout_count/minutes), `workout_sessions`, `exercise_logs`,
+`app_settings` (+work hours/pattern, calendar settings, backup settings),
+`work_schedule`, `chat_messages` (+actions_json/applied), `exercise_catalog`,
 `workout_plan_items`, `workout_calendar`, `workout_programs`,
 `workout_day_overrides`, `coach_notes`, `coach_memory`, `calendar_events`.
 `coach_memory`: `id`, `key UNIQUE`, `category`, `value`, `source`,
@@ -137,7 +152,8 @@
 `start_at`, `end_at`, `all_day`, `location`, `description`, `availability`,
 `synced_at`; индекс по `start_at`.
 Настройки бэкапа: `backup_provider`, `backup_auto`, `backup_last_at`,
-`backup_keep`. Источник смен: `use_calendar_shifts` (v12).
+`backup_keep`. Источник смен: `use_calendar_shifts` (v12). Напитки:
+`food_entries.drink_kind` (v13).
 
 Важно:
 - Android `execSQL` выполняет один statement за вызов — все сиды разбиты.
@@ -146,8 +162,8 @@
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → **69.8 МБ** (без ML Kit/Play
-  Services). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
+- APK: `flutter build apk --release` → **71.2 МБ** (без ML Kit/Play
+  Services, с виджетом). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
   Tailscale), Taildrop, ADB или GitHub Actions
   (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
@@ -165,8 +181,11 @@
    метаданных. APK без `com.google.android.gms`/`com.google.mlkit`.
    Осталось создать публичный репозиторий с тегом `v1.0.0`, добавить
    скриншоты и отправить MR в fdroiddata. План: `docs/FDROID.md`.
-2. **Сон за сегодня**: 4:21 в приложении против 3:27 в GadgetBridge /
-   Google Fit / Sleep as Android.
-3. Виджеты, поточный ввод, доступ к еде, напитки.
+2. **Сон**: исправлен — длительность считается по фазам, а не по времени в
+   постели; тесты на 4:21/3:27. Нужно подтвердить на телефоне с реальными
+   данными Health Connect.
+3. **Виджеты и напитки** — готовы. Осталось: поточный ввод и доступ к еде
+   (нужны уточнения: стриминг ответа тренера или непрерывный ввод еды;
+   отдельный экран библиотеки или быстрый доступ к дневнику).
 4. Память тренера — нужен конкретный баг-сценарий.
 5. Больше двух программ и графики КБЖУ.

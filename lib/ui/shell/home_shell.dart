@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/day_key.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/dashboard_providers.dart';
 import '../../providers/shell_providers.dart';
+import '../../providers/widget_providers.dart';
 import '../chat/chat_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../progress/progress_screen.dart';
@@ -14,11 +20,59 @@ import 'nav_tokens.dart';
 /// Четыре раздела живут в общей таблетке, а тренер вынесен в отдельный
 /// круглый акцент — как быстрый вход в диалог. Активная вкладка внутри
 /// таблетки разворачивается в пилюлю с подписью.
-class HomeShell extends ConsumerWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(dashboardProvider.future);
+      } catch (_) {
+        // Дашборд сам покажет ошибку; виджет обновим по последним данным.
+      }
+      await _updateWidget();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(_refreshWidgetData());
+  }
+
+  Future<void> _refreshWidgetData() async {
+    try {
+      await ref
+          .read(healthServiceProvider)
+          .syncDay(ref.read(appDatabaseProvider), todayKey());
+    } catch (_) {
+      // Нет Health Connect или разрешений — виджет покажет последние данные.
+    }
+    await _updateWidget();
+  }
+
+  Future<void> _updateWidget() async {
+    if (!mounted) return;
+    await ref.read(widgetServiceProvider).update();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final index = ref.watch(selectedTabProvider);
     final select = ref.read(selectedTabProvider.notifier).select;
 

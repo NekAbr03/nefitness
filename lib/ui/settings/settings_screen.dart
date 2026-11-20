@@ -23,6 +23,7 @@ import '../../providers/discovery_providers.dart';
 import '../../providers/food_providers.dart';
 import '../../providers/memory_providers.dart';
 import '../../providers/workout_providers.dart';
+import '../../providers/widget_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../common/format.dart';
@@ -594,6 +595,23 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Память тренера очищена')));
+  }
+
+  Future<void> _addWidget() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final service = ref.read(widgetServiceProvider);
+    await service.update();
+    final pinned = await service.requestPin();
+    if (!pinned) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Лаунчер не поддерживает добавление виджета. Добавьте его вручную '
+            'через меню рабочего стола.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _openKeyPage() async {
@@ -1241,6 +1259,18 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   .read(settingsControllerProvider.notifier)
                   .setTheme(values.first);
             },
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Виджет',
+          subtitle:
+              'Калории, шаги, вода и тренировка на главном экране. '
+              'Обновляется при открытии приложения и после добавления еды.',
+          child: FilledButton.tonalIcon(
+            onPressed: _addWidget,
+            icon: const Icon(Icons.widgets_outlined, size: 18),
+            label: const Text('Добавить виджет'),
           ),
         ),
         if (_error != null) ...[

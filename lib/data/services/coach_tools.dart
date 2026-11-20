@@ -277,6 +277,7 @@ class CoachToolbox {
     final totals = await _db.entries.totalsForRange(from, today);
 
     final result = <String, Object?>{
+      'water_ml_today': (await _db.entries.waterMlForDay(today)).round(),
       'totals_by_day': [
         for (final day in totals)
           {
@@ -299,6 +300,8 @@ class CoachToolbox {
             'meal': entry.mealType.code,
             'name': entry.name,
             'grams': entry.grams,
+            'volume_ml': entry.isDrink ? entry.volumeMl : null,
+            'drink_kind': entry.drinkKind?.code,
             'kcal': entry.facts.kcal.round(),
             'protein_g': entry.facts.proteinG.round(),
           },

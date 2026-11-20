@@ -178,6 +178,52 @@ void main() {
     expect(await db.entries.countForDay(day), 2);
   });
 
+  test('напитки хранятся в дневнике, вода суммируется отдельно', () async {
+    final day = '2026-11-18';
+    final at = dayStart(day).add(const Duration(hours: 10));
+
+    await db.entries.insert(
+      FoodEntry.create(
+        consumedAt: at,
+        mealType: MealType.drinks,
+        name: 'Вода',
+        grams: 250,
+        facts: NutritionFacts.zero,
+        drinkKind: DrinkKind.water,
+      ),
+    );
+    await db.entries.insert(
+      FoodEntry.create(
+        consumedAt: at.add(const Duration(hours: 1)),
+        mealType: MealType.drinks,
+        name: 'Вода',
+        grams: 500,
+        facts: NutritionFacts.zero,
+        drinkKind: DrinkKind.water,
+      ),
+    );
+    await db.entries.insert(
+      FoodEntry.create(
+        consumedAt: at.add(const Duration(hours: 2)),
+        mealType: MealType.drinks,
+        name: 'Капучино',
+        grams: 300,
+        facts: const NutritionFacts(kcal: 120),
+        drinkKind: DrinkKind.coffee,
+      ),
+    );
+
+    final drinks = await db.entries.drinksForDay(day);
+    expect(drinks.length, 3);
+    expect(drinks.every((entry) => entry.isDrink), isTrue);
+    expect(drinks.last.drinkKind, DrinkKind.coffee);
+    expect(await db.entries.waterMlForDay(day), 750);
+
+    final totals = await db.entries.totalsForDay(day);
+    expect(totals.forMeal(MealType.drinks).kcal, 120);
+    expect(totals.totals.kcal, 120);
+  });
+
   test('суммы по диапазону дней сгруппированы по датам', () async {
     final from = '2026-11-17';
     final to = '2026-11-18';

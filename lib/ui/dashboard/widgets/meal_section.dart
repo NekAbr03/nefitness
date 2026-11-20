@@ -143,8 +143,10 @@ class _EntryTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${formatGrams(entry.grams)} г · Б ${formatGrams(entry.facts.proteinG)} · '
-                      'Ж ${formatGrams(entry.facts.fatG)} · У ${formatGrams(entry.facts.carbsG)}',
+                      entry.isDrink
+                          ? formatMl(entry.volumeMl)
+                          : '${formatGrams(entry.grams)} г · Б ${formatGrams(entry.facts.proteinG)} · '
+                                'Ж ${formatGrams(entry.facts.fatG)} · У ${formatGrams(entry.facts.carbsG)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
