@@ -190,8 +190,8 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
   Services, с виджетом). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
   Tailscale), Taildrop, ADB или GitHub Actions
   (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
-  Текущий SHA256: `255EF7BF73CBA3B3D3B76D607374D33E261C5EDBFF6DD3A8CEDBDA894E7A8D05`.
-  Установлен на Pixel 8 Pro поверх 1.0.0; данные и схема v14 сохранились.
+  Текущий SHA256: `3D9FF5AF9838C7565B4C1B7DA75CC93C7AB8B48ED3D6CE474B1792E8A87B9646`.
+  Установлен на Pixel 8 Pro поверх 1.0.0; данные и схема v15 сохранились.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
   `cmd.exe` вместо `sh` для Windows). Сессия трекается, трейлер
   `Entire-Checkpoint` в коммиты добавляется, но чекпоинт не собирается:

@@ -6,6 +6,8 @@ import '../../data/models/workout_plan_item.dart';
 import '../../data/models/workout_week_day.dart';
 import '../../core/day_key.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/schedule_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/workout_providers.dart';
 import 'ai_plan_sheet.dart';
 import 'week_schedule_sheet.dart';
@@ -20,6 +22,30 @@ class WorkoutsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weekday = ref.watch(selectedWeekdayProvider);
+    final now = DateTime.now();
+    final selectedDate = DateTime(
+      now.year,
+      now.month,
+      now.day + weekday - now.weekday,
+    );
+    final workDay = ref
+        .watch(scheduleForDayProvider(dayKey(selectedDate)))
+        .asData
+        ?.value;
+    final workPattern = ref
+        .watch(settingsControllerProvider)
+        .asData
+        ?.value
+        .workPattern;
+    final workType =
+        workDay?.type ??
+        (workPattern == WorkPattern.fiveTwo
+            ? (weekday >= 1 && weekday <= 5
+                  ? WorkDayType.shift
+                  : WorkDayType.dayOff)
+            : workPattern == WorkPattern.free
+            ? WorkDayType.dayOff
+            : null);
     final week = ref.watch(workoutWeekProvider).asData?.value ?? const [];
     final selected = ref.watch(selectedWorkoutProvider);
     final programDay = selected.asData?.value.programDay;
@@ -78,6 +104,8 @@ class WorkoutsScreen extends ConsumerWidget {
                   return _RestDay(
                     weekday: value.day?.shortLabel ?? '',
                     note: value.day?.note,
+                    workDay: workType,
+                    workNote: workDay?.note,
                     firstName: programNames[1] ?? 'Программа 1',
                     secondName: programNames[2] ?? 'Программа 2',
                     healthWorkouts: todayState?.healthWorkouts ?? 0,
@@ -90,11 +118,19 @@ class WorkoutsScreen extends ConsumerWidget {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                   children: [
-                    Text(
-                      '${value.programName ?? 'Программа'} · ${value.entries.length} упражнений',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${value.programName ?? 'Программа'} · ${value.entries.length} упражнений',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (workType != null) _WorkDayChip(type: workType),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -597,6 +633,49 @@ class _TodayStatus extends StatelessWidget {
   }
 }
 
+class _WorkDayChip extends StatelessWidget {
+  const _WorkDayChip({required this.type});
+
+  final WorkDayType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isShift = type == WorkDayType.shift;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: isShift
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isShift ? Icons.work_outline : Icons.weekend_outlined,
+            size: 13,
+            color: isShift
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            type.label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: isShift
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RestDay extends StatelessWidget {
   const _RestDay({
     required this.weekday,
@@ -607,10 +686,14 @@ class _RestDay extends StatelessWidget {
     required this.healthMinutes,
     required this.onStart,
     required this.onSchedule,
+    this.workDay,
+    this.workNote,
   });
 
   final String weekday;
   final String? note;
+  final WorkDayType? workDay;
+  final String? workNote;
   final String firstName;
   final String secondName;
   final int healthWorkouts;
@@ -621,6 +704,7 @@ class _RestDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isWorkDay = workDay == WorkDayType.shift;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 112),
       children: [
@@ -630,13 +714,15 @@ class _RestDay extends StatelessWidget {
             child: Column(
               children: [
                 Icon(
-                  Icons.self_improvement,
+                  isWorkDay ? Icons.work_outline : Icons.self_improvement,
                   size: 40,
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '$weekday — день отдыха',
+                  isWorkDay
+                      ? '$weekday — рабочий день без тренировок'
+                      : '$weekday — день отдыха',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -644,13 +730,30 @@ class _RestDay extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Восстановление — часть плана. Если чувствуете силы, '
-                  'можно потренироваться вне графика.',
+                  isWorkDay
+                      ? 'По плану сегодня смена без тренировки. Если останутся '
+                            'силы — можно сделать короткую сессию.'
+                      : 'Восстановление — часть плана. Если чувствуете силы, '
+                            'можно потренироваться вне графика.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                if (workDay != null) ...[
+                  const SizedBox(height: 10),
+                  _WorkDayChip(type: workDay!),
+                ],
+                if (workNote != null && workNote!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    workNote!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (note != null && note!.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
