@@ -873,18 +873,68 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
         _Section(
           title: 'График смен',
           subtitle:
-              'Скриншот графика превращается в даты смен и выходных. '
-              'Статус дня виден на дашборде и попадает в контекст тренера.',
+              'Источник смен: события календаря или ручной импорт скриншота. '
+              'Если календарь подключён, ввод смен не обязателен.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _ScheduleSummary(),
-              const SizedBox(height: 12),
-              FilledButton.tonalIcon(
-                onPressed: () => showScheduleImportSheet(context),
-                icon: const Icon(Icons.calendar_month_outlined, size: 20),
-                label: const Text('Импортировать график'),
-              ),
+              if (widget.settings.calendarEnabled) ...[
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('Из календаря')),
+                    ButtonSegment(value: false, label: Text('Вручную')),
+                  ],
+                  selected: {widget.settings.useCalendarShifts},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (values) {
+                    ref
+                        .read(settingsControllerProvider.notifier)
+                        .updateWith(
+                          (settings) => settings.copyWith(
+                            useCalendarShifts: values.first,
+                          ),
+                        );
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (widget.settings.calendarEnabled &&
+                  widget.settings.useCalendarShifts)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.event_available,
+                        size: 20,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Смены и дела берутся из календаря. Импорт графика '
+                          'не нужен.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                const _ScheduleSummary(),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () => showScheduleImportSheet(context),
+                  icon: const Icon(Icons.calendar_month_outlined, size: 20),
+                  label: const Text('Импортировать график'),
+                ),
+              ],
             ],
           ),
         ),
@@ -892,8 +942,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
         _Section(
           title: 'Данные',
           subtitle:
-              'Полный JSON-бэкап локальной базы. API-ключ в него не '
-              'попадает — он хранится в Android Keystore.',
+              'JSON-файл — переносимый снимок локальной базы. API-ключ в него '
+              'не попадает. Для восстановления удобнее облачный бэкап.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -907,6 +957,16 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onPressed: _backupBusy ? null : _importBackup,
                 icon: const Icon(Icons.file_download_outlined, size: 18),
                 label: const Text('Импорт JSON'),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Совет: резервную копию можно отправить своему тренеру или ИИ — '
+                'обсудить питание, сон, тренировки и динамику. Для '
+                'восстановления после сбоя используйте облачный бэкап.',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
               ),
             ],
           ),

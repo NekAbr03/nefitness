@@ -26,6 +26,7 @@ class AppSettings {
     this.calendarLastSyncAt,
     this.trainingRemindersEnabled = true,
     this.trainingReminderMinutes = 60,
+    this.useCalendarShifts = true,
     this.backupProvider = BackupProvider.none,
     this.backupAuto = false,
     this.backupLastAt,
@@ -76,6 +77,10 @@ class AppSettings {
   /// Локальные уведомления о тренировках и событие в календаре.
   final bool trainingRemindersEnabled;
   final int trainingReminderMinutes;
+
+  /// Если true и календарь подключён, смены берутся из событий календаря,
+  /// а ручной импорт графика не нужен.
+  final bool useCalendarShifts;
 
   /// Облачный бэкап: провайдер, автозапуск и последняя успешная загрузка.
   final BackupProvider backupProvider;
@@ -128,6 +133,7 @@ class AppSettings {
     Object? calendarLastSyncAt = _unset,
     bool? trainingRemindersEnabled,
     int? trainingReminderMinutes,
+    bool? useCalendarShifts,
     BackupProvider? backupProvider,
     bool? backupAuto,
     Object? backupLastAt = _unset,
@@ -161,6 +167,7 @@ class AppSettings {
           trainingRemindersEnabled ?? this.trainingRemindersEnabled,
       trainingReminderMinutes:
           trainingReminderMinutes ?? this.trainingReminderMinutes,
+      useCalendarShifts: useCalendarShifts ?? this.useCalendarShifts,
       backupProvider: backupProvider ?? this.backupProvider,
       backupAuto: backupAuto ?? this.backupAuto,
       backupLastAt: identical(backupLastAt, _unset)
@@ -186,6 +193,7 @@ class AppSettings {
     'calendar_last_sync_at': dateToMsOrNull(calendarLastSyncAt),
     'training_reminders_enabled': boolToInt(trainingRemindersEnabled),
     'training_reminder_minutes': trainingReminderMinutes,
+    'use_calendar_shifts': boolToInt(useCalendarShifts),
     'backup_provider': backupProvider.code,
     'backup_auto': boolToInt(backupAuto),
     'backup_last_at': dateToMsOrNull(backupLastAt),
@@ -222,6 +230,9 @@ class AppSettings {
         map['training_reminder_minutes'],
         60,
       ).clamp(0, 240).toInt(),
+      useCalendarShifts: map['use_calendar_shifts'] == null
+          ? true
+          : boolFrom(map['use_calendar_shifts']),
       backupProvider: BackupProvider.fromCode(
         stringOrNull(map['backup_provider']),
       ),
@@ -254,6 +265,7 @@ class AppSettings {
           other.calendarLastSyncAt == calendarLastSyncAt &&
           other.trainingRemindersEnabled == trainingRemindersEnabled &&
           other.trainingReminderMinutes == trainingReminderMinutes &&
+          other.useCalendarShifts == useCalendarShifts &&
           other.backupProvider == backupProvider &&
           other.backupAuto == backupAuto &&
           other.backupLastAt == backupLastAt &&
@@ -275,6 +287,7 @@ class AppSettings {
     calendarLastSyncAt,
     trainingRemindersEnabled,
     trainingReminderMinutes,
+    useCalendarShifts,
     backupProvider,
     backupAuto,
     backupLastAt,

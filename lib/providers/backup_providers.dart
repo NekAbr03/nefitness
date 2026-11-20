@@ -24,10 +24,6 @@ final googleDriveServiceProvider = Provider<GoogleDriveService>((ref) {
   return GoogleDriveService();
 });
 
-final googleDriveConnectedProvider = FutureProvider<bool>((ref) {
-  return ref.watch(googleDriveServiceProvider).isConnected();
-});
-
 final webDavCredentialsProvider = FutureProvider<WebDavCredentials>((ref) {
   return ref.watch(cloudCredentialsProvider).readWebDav();
 });
@@ -112,7 +108,6 @@ class BackupActions {
   Future<String> connectGoogleDrive() async {
     final email = await _ref.read(googleDriveServiceProvider).connect();
     await setProvider(BackupProvider.googleDrive);
-    _ref.invalidate(googleDriveConnectedProvider);
     _ref.invalidate(backupFilesProvider);
     return email;
   }
@@ -123,7 +118,6 @@ class BackupActions {
     if (settings.backupProvider == BackupProvider.googleDrive) {
       await setProvider(BackupProvider.none);
     }
-    _ref.invalidate(googleDriveConnectedProvider);
     _ref.invalidate(backupFilesProvider);
   }
 
@@ -177,7 +171,6 @@ class BackupActions {
   void _refreshFiles() {
     _ref.invalidate(backupFilesProvider);
     _ref.invalidate(databaseStatsProvider);
-    _ref.invalidate(googleDriveConnectedProvider);
   }
 }
 

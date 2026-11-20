@@ -30,7 +30,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const int schemaVersion = 11;
+  static const int schemaVersion = 12;
   static const String fileName = 'recomp.db';
 
   /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
@@ -49,6 +49,7 @@ class AppDatabase {
         9: upgradeToV9,
         10: upgradeToV10,
         11: upgradeToV11,
+        12: upgradeToV12,
       };
 
   late final ProfileDao profile = ProfileDao(_db);

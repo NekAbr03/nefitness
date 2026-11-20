@@ -540,3 +540,15 @@ Future<void> upgradeToV11(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 12: выбор источника графика смен — календарь или ручной импорт.
+const List<String> kSchemaV12 = <String>[
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN use_calendar_shifts INTEGER NOT NULL DEFAULT 1",
+];
+
+Future<void> upgradeToV12(DatabaseExecutor db) async {
+  for (final statement in kSchemaV12) {
+    await db.execute(statement);
+  }
+}

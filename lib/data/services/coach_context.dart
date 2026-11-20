@@ -105,7 +105,11 @@ class CoachContextBuilder {
       'Сегодня: ${todayProgram == null ? 'отдых' : programs[todayProgram] ?? 'программа $todayProgram'}.',
     );
 
-    if (schedule.isEmpty) {
+    if (settings.calendarEnabled && settings.useCalendarShifts) {
+      buffer.writeln(
+        'График смен: берётся из календаря, ручной импорт отключён.',
+      );
+    } else if (schedule.isEmpty) {
       buffer.writeln('График смен: не загружен.');
     } else {
       final today = schedule.where((value) => value.date == key).firstOrNull;

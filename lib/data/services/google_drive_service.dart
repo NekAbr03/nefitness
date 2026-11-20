@@ -8,22 +8,23 @@ import 'package:http/http.dart' as http;
 import '../models/cloud_backup_file.dart';
 
 class GoogleDriveException implements Exception {
-  const GoogleDriveException(this.message);
+  const GoogleDriveException(this.message, {this.cancelled = false});
 
   final String message;
+  final bool cancelled;
 
   @override
   String toString() => message;
 }
 
-/// Google Drive С‡РµСЂРµР· OAuth Рё Drive REST API.
+/// Google Drive через OAuth и Drive REST API.
 ///
-/// Р¤Р°Р№Р»С‹ Р»РµР¶Р°С‚ РІ РІРёРґРёРјРѕР№ РїР°РїРєРµ `neFitness` РЅР° РњРѕС‘Рј РґРёСЃРєРµ. РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ
-/// РјРёРЅРёРјР°Р»СЊРЅС‹Р№ scope `drive.file`: РїСЂРёР»РѕР¶РµРЅРёРµ РІРёРґРёС‚ С‚РѕР»СЊРєРѕ СЃРѕР·РґР°РЅРЅС‹Рµ РёРј С„Р°Р№Р»С‹.
+/// Файлы лежат в видимой папке `neFitness` на Моём диске. Используется
+/// минимальный scope `drive.file`: приложение видит только созданные им файлы.
 class GoogleDriveService {
   GoogleDriveService({http.Client? client}) : _client = client ?? http.Client();
 
-  /// Web OAuth client ID РїСЂРѕРµРєС‚Р° neFitness (РЅРµ СЃРµРєСЂРµС‚).
+  /// Web OAuth client ID проекта neFitness (не секрет).
   static const String serverClientId =
       '638792229797-on1jqtmspj2auebcpck2ulpka70sulot.apps.googleusercontent.com';
 
@@ -41,30 +42,15 @@ class GoogleDriveService {
     _initialized = true;
   }
 
-  /// РўРёС…РёР№ С‚РѕРєРµРЅ РґР»СЏ Р°РІС‚РѕР±СЌРєР°РїР°: Р±РµР· UI, РµСЃР»Рё СЃРµСЃСЃРёСЏ РµС‰С‘ Р¶РёРІР°.
-  Future<String?> silentToken() async {
-    await _ensureInitialized();
-    try {
-      final future = GoogleSignIn.instance.attemptLightweightAuthentication();
-      if (future == null) return null;
-      final account = await future;
-      if (account == null) return null;
-      final auth = await account.authorizationClient.authorizationForScopes([
-        _scope,
-      ]);
-      _lastToken = auth?.accessToken;
-      return _lastToken;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// РЇРІРЅС‹Р№ РІС…РѕРґ РїРѕ РєРЅРѕРїРєРµ. Р’РѕР·РІСЂР°С‰Р°РµС‚ email Р°РєРєР°СѓРЅС‚Р°.
+  /// Явный вход по кнопке. Возвращает email аккаунта.
+  ///
+  /// Вызывается только из кнопки «Подключить Google Drive». Автобэкап и
+  /// загрузка никогда не открывают окно входа сами.
   Future<String> connect() async {
     await _ensureInitialized();
     if (!GoogleSignIn.instance.supportsAuthenticate()) {
       throw const GoogleDriveException(
-        'РќР° СЌС‚РѕРј СѓСЃС‚СЂРѕР№СЃС‚РІРµ Google Sign-In РЅРµРґРѕСЃС‚СѓРїРµРЅ',
+        'На этом устройстве Google Sign-In недоступен',
       );
     }
     try {
@@ -73,11 +59,24 @@ class GoogleDriveService {
       _lastToken = auth.accessToken;
       return account.email;
     } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled ||
+          error.code == GoogleSignInExceptionCode.interrupted) {
+        throw const GoogleDriveException(
+          'Вход в Google отменён',
+          cancelled: true,
+        );
+      }
+      if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
+        throw const GoogleDriveException(
+          'Google Sign-In не настроен: проверьте package и SHA-1 '
+          'Android-клиента в Google Cloud.',
+        );
+      }
       throw GoogleDriveException(
-        error.code == GoogleSignInExceptionCode.canceled
-            ? 'Р’С…РѕРґ РІ Google РѕС‚РјРµРЅС‘РЅ'
-            : 'Google Sign-In: ${error.description ?? error.code.name}',
+        'Не удалось войти в Google (${error.code.name}).',
       );
+    } catch (error) {
+      throw GoogleDriveException('Не удалось войти в Google: $error');
     }
   }
 
@@ -87,30 +86,28 @@ class GoogleDriveService {
     _lastToken = null;
   }
 
-  Future<bool> isConnected() async => (await silentToken()) != null;
+  /// Только кэш текущей сессии, без запросов и без UI.
+  bool get isConnected => _lastToken != null;
 
   Future<String> _token({required bool interactive}) async {
     if (interactive) {
       await connect();
       final token = _lastToken;
       if (token == null || token.isEmpty) {
-        throw const GoogleDriveException('Google РЅРµ РІС‹РґР°Р» access token');
+        throw const GoogleDriveException('Google не выдал access token');
       }
       return token;
     }
-    final token = await silentToken();
-    if (token == null) {
+    final token = _lastToken;
+    if (token == null || token.isEmpty) {
       throw const GoogleDriveException(
-        'РќРµС‚ Р°РєС‚РёРІРЅРѕР№ СЃРµСЃСЃРёРё Google Drive. РќР°Р¶РјРёС‚Рµ В«РџРѕРґРєР»СЋС‡РёС‚СЊ Google DriveВ».',
+        'Нет активной сессии Google Drive. Нажмите «Подключить Google Drive».',
       );
     }
     return token;
   }
 
   Future<List<CloudBackupFile>> list({required bool interactive}) async {
-    if (!interactive && _lastToken == null && !await isConnected()) {
-      return const [];
-    }
     final token = await _token(interactive: interactive);
     final folder = await _resolveFolder(token, create: false);
     if (folder == null) return const [];
@@ -203,7 +200,7 @@ class GoogleDriveService {
           .firstOrNull;
     }
     if (id == null) {
-      throw const GoogleDriveException('Р¤Р°Р№Р» РЅРµ РЅР°Р№РґРµРЅ РІ Google Drive');
+      throw const GoogleDriveException('Файл не найден в Google Drive');
     }
     final uri = Uri.https('www.googleapis.com', '/drive/v3/files/$id', {
       'alt': 'media',
@@ -219,7 +216,7 @@ class GoogleDriveService {
     final response = await _client.delete(uri, headers: _auth(token));
     if (response.statusCode != 204 && response.statusCode != 200) {
       throw GoogleDriveException(
-        'РќРµ СѓРґР°Р»РѕСЃСЊ СѓРґР°Р»РёС‚СЊ С„Р°Р№Р» Drive (${response.statusCode})',
+        'Не удалось удалить файл Drive (${response.statusCode})',
       );
     }
   }
@@ -269,7 +266,7 @@ class GoogleDriveService {
     final created = jsonDecode(createResponse.body) as Map<String, dynamic>;
     _folderId = created['id']?.toString();
     if (_folderId == null || _folderId!.isEmpty) {
-      throw const GoogleDriveException('РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ РїР°РїРєСѓ neFitness');
+      throw const GoogleDriveException('Не удалось создать папку neFitness');
     }
     return _folderId;
   }
@@ -281,7 +278,13 @@ class GoogleDriveService {
 
   void _check(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) return;
-    var message = 'Google Drive РІРµСЂРЅСѓР» ${response.statusCode}';
+    if (response.statusCode == 401) {
+      _lastToken = null;
+      throw const GoogleDriveException(
+        'Сессия Google истекла. Подключите Google Drive заново.',
+      );
+    }
+    var message = 'Google Drive вернул ${response.statusCode}';
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is Map && decoded['error'] is Map) {
@@ -289,16 +292,10 @@ class GoogleDriveService {
         message = error['message']?.toString() ?? message;
       }
     } catch (_) {
-      // РћСЃС‚Р°РІР»СЏРµРј СЃС‚Р°С‚СѓСЃ.
-    }
-    if (response.statusCode == 401) {
-      throw GoogleDriveException(
-        'РЎРµСЃСЃРёСЏ Google РёСЃС‚РµРєР»Р°. РџРѕРґРєР»СЋС‡РёС‚Рµ Google Drive Р·Р°РЅРѕРІРѕ.',
-      );
+      // Оставляем статус.
     }
     throw GoogleDriveException(message);
   }
 
   void close() => _client.close();
 }
-

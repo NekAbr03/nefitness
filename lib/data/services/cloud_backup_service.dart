@@ -50,7 +50,7 @@ class CloudBackupService {
   Future<String> uploadNow(
     BackupProvider provider, {
     DateTime? now,
-    bool interactive = true,
+    bool interactive = false,
   }) async {
     if (provider == BackupProvider.none) {
       throw const CloudBackupException('Сначала выберите облако для бэкапа');
@@ -105,7 +105,7 @@ class CloudBackupService {
       final client = await _webdav();
       bytes = await client.download(file.name);
     } else if (provider == BackupProvider.googleDrive) {
-      bytes = await _google.download(file, interactive: true);
+      bytes = await _google.download(file, interactive: false);
     } else {
       throw const CloudBackupException('Облако не выбрано');
     }

@@ -378,6 +378,14 @@ class CoachToolbox {
   }
 
   Future<Map<String, Object?>> _shiftSchedule(Map<String, dynamic> args) async {
+    final settings = await _db.settings.getOrCreate();
+    if (settings.calendarEnabled && settings.useCalendarShifts) {
+      return {
+        'source': 'calendar',
+        'items': <Object?>[],
+        'hint': 'Смены берутся из Android-календаря. Используй get_calendar.',
+      };
+    }
     final days = _int(args['days'], 14, 1, 60);
     final today = todayKey();
     final items = await _db.schedule.between(today, shiftDay(today, days - 1));

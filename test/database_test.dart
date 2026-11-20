@@ -538,6 +538,7 @@ void main() {
           calendarName: 'Личный',
           trainingRemindersEnabled: true,
           trainingReminderMinutes: 30,
+          useCalendarShifts: false,
           backupProvider: BackupProvider.webdav,
           backupAuto: true,
           backupKeep: 14,
@@ -547,6 +548,7 @@ void main() {
       expect(loaded?.calendarEnabled, isTrue);
       expect(loaded?.calendarId, '42');
       expect(loaded?.trainingReminderMinutes, 30);
+      expect(loaded?.useCalendarShifts, isFalse);
       expect(loaded?.backupProvider, BackupProvider.webdav);
       expect(loaded?.backupAuto, isTrue);
       expect(loaded?.backupKeep, 14);

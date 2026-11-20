@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/cloud_backup_file.dart';
 import '../../data/models/enums.dart';
 import '../../data/services/cloud_credentials_store.dart';
+import '../../data/services/google_drive_service.dart';
 import '../../providers/backup_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../common/format.dart';
@@ -70,6 +71,14 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
         ).showSnackBar(SnackBar(content: Text(message)));
       }
     } catch (error) {
+      if (error is GoogleDriveException && error.cancelled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Вход в Google отменён')),
+          );
+        }
+        return;
+      }
       if (mounted) setState(() => _error = '$error');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -215,9 +224,10 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     final settings = ref.watch(settingsControllerProvider);
     final files = ref.watch(backupFilesProvider);
     final hasPassword = ref.watch(encryptionPasswordProvider).asData?.value;
-    final googleConnected =
-        ref.watch(googleDriveConnectedProvider).asData?.value ?? false;
     final settingsValue = settings.asData?.value;
+    final googleConnected =
+        settingsValue?.backupProvider == BackupProvider.googleDrive &&
+        ref.watch(googleDriveServiceProvider).isConnected;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Облачный бэкап')),
@@ -565,7 +575,11 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                           ),
                           data: (value) => value.isEmpty
                               ? Text(
-                                  'Пока нет файлов или WebDAV не настроен.',
+                                  settingsValue.backupProvider ==
+                                          BackupProvider.none
+                                      ? 'Облако не выбрано или файлов пока нет.'
+                                      : 'Пока нет файлов. Проверьте доступ к '
+                                            '${settingsValue.backupProvider == BackupProvider.googleDrive ? 'Google Drive' : 'WebDAV'}.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),

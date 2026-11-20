@@ -89,7 +89,11 @@
 - **Google Drive**: OAuth-проект `neFitness` (`nefitness`), Drive API,
   scope `drive.file`, Android + Web OAuth clients. Вход через
   `google_sign_in`, файлы в папке `neFitness`, тот же формат и шифрование.
-  Подробности и client ID — `docs/GOOGLE_DRIVE.md`.
+  Вход открывается только по кнопке «Подключить»; загрузка/восстановление
+  используют кэш сессии, автобэкап Drive после перезапуска не открывает
+  окно входа. Подробности и client ID — `docs/GOOGLE_DRIVE.md`.
+- JSON-экспорт остаётся переносимым: его можно отправить тренеру/ИИ для
+  обсуждения; для восстановления — облачный бэкап.
 - SHA-1 debug-ключа (текущая подпись release):
   `3A:B9:42:BA:9C:70:9D:F5:56:1C:59:16:71:C3:DD:C3:CF:7B:41:98`.
 
@@ -112,10 +116,12 @@
   состоянии — `primary` с белой иконкой. На узких экранах панель
   масштабируется через `FittedBox`.
 - Макеты и токены: `design/home-screen-light.svg`, `design/nav-preview.html`,
-  `design/tokens.json`, `design/README.md` (импорт в Figma через SVG +
-  Tokens Studio).
+  `design/tokens.json`, `design/README.md`. Figma-файл:
+  `https://www.figma.com/design/QFut5RWY1BJyb5BDVQZk4D/neFitness`.
+- Календарь: если он подключён, смены берутся из событий; ручной импорт
+  отключается (выбор «Из календаря / Вручную»).
 
-## База (schema v11)
+## База (schema v12)
 
 `user_profile`, `measurements`, `food_products`, `food_entries`, `health_days`
 (+workout_count/minutes), `workout_sessions`, `exercise_logs`, `app_settings`
@@ -129,7 +135,7 @@
 `start_at`, `end_at`, `all_day`, `location`, `description`, `availability`,
 `synced_at`; индекс по `start_at`.
 Настройки бэкапа: `backup_provider`, `backup_auto`, `backup_last_at`,
-`backup_keep`.
+`backup_keep`. Источник смен: `use_calendar_shifts` (v12).
 
 Важно:
 - Android `execSQL` выполняет один statement за вызов — все сиды разбиты.
