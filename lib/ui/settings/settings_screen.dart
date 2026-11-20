@@ -1270,21 +1270,35 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           label: Text(_saving ? 'Сохраняем…' : 'Сохранить настройки'),
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _saving
-                ? null
-                : () => ref
-                      .read(settingsControllerProvider.notifier)
-                      .resetPresetDefaults(),
-            child: const Text('Сбросить модели пресета'),
-          ),
+        Wrap(
+          spacing: 4,
+          children: [
+            TextButton(
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: 'neFitness',
+                applicationVersion: '1.0.0',
+                applicationLegalese:
+                    '© 2026 nekabr\n'
+                    'GNU General Public License v3.0 or later',
+              ),
+              child: const Text('Лицензии'),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => ref
+                        .read(settingsControllerProvider.notifier)
+                        .resetPresetDefaults(),
+              child: const Text('Сбросить модели пресета'),
+            ),
+          ],
         ),
         const SizedBox(height: 18),
         Text(
-          'Recomp 1.0.0 · все данные в SQLite на устройстве. '
-          'API-ключ не покидает телефон, кроме запросов к выбранному провайдеру.',
+          'neFitness 1.0.0 · все данные в SQLite на устройстве. '
+          'API-ключ не покидает телефон, кроме запросов к выбранному провайдеру. '
+          '© 2026 nekabr, GPL-3.0-or-later.',
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

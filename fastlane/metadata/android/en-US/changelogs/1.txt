@@ -1,0 +1,2 @@
+First public FOSS release: calendar, coach memory, folder/WebDAV backups,
+ZXing scanner and the new navigation.

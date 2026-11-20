@@ -160,10 +160,11 @@
 
 ## Дальше (согласовано)
 
-1. **FOSS-вариант для F-Droid** — код готов: Google Drive через SAF-папку,
-   ZXing вместо ML Kit, без Play Services (APK 69.8 МБ). Осталось выбрать
-   LICENSE, создать публичный репозиторий, metadata и проверить APK на
-   отсутствие Google-зависимостей. План: `docs/FDROID.md`.
+1. **Релиз в F-Droid** — код и лицензия готовы: SAF-папка вместо Google
+   Drive, ZXing вместо ML Kit, GPL-3.0-or-later, fastlane и черновик
+   метаданных. APK без `com.google.android.gms`/`com.google.mlkit`.
+   Осталось создать публичный репозиторий с тегом `v1.0.0`, добавить
+   скриншоты и отправить MR в fdroiddata. План: `docs/FDROID.md`.
 2. **Сон за сегодня**: 4:21 в приложении против 3:27 в GadgetBridge /
    Google Fit / Sleep as Android.
 3. Виджеты, поточный ввод, доступ к еде, напитки.

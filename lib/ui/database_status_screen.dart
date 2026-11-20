@@ -18,7 +18,7 @@ class DatabaseStatusScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recomp'),
+        title: const Text('neFitness'),
         actions: [
           IconButton(
             tooltip: 'Обновить',

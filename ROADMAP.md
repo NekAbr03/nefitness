@@ -12,12 +12,15 @@
 - [x] Новая нижняя навигация с отдельным кругом тренера.
 - [x] Точная системная палитра Material You и чистая MD3-навигация без
   стекла и свечений.
+- [x] **FOSS-вариант**: Google Drive через SAF-папку, ZXing вместо ML Kit,
+  без Play Services, лицензия GPL-3.0-or-later, fastlane и черновик
+  метаданных F-Droid.
 
 ## В работе
 
-- [x] **FOSS-вариант для F-Droid**: Google Drive через SAF-папку,
-  ZXing вместо ML Kit, без Play Services. Осталось выбрать LICENSE,
-  создать публичный репозиторий и metadata (`docs/FDROID.md`).
+- [ ] **Релиз в F-Droid**: публичный репозиторий с тегом `v1.0.0`,
+  скриншоты, проверка рецепта сборки и merge request в fdroiddata
+  (`docs/FDROID.md`).
 
 ## Очередь
 

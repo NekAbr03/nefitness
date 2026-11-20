@@ -1,0 +1,63 @@
+# Черновик метаданных для fdroiddata.
+#
+# Перед отправкой:
+#   1. Замените <user> на реальный аккаунт GitHub/GitLab.
+#   2. Убедитесь, что тег v1.0.0 существует и указывает на релизный коммит.
+#   3. Скопируйте файл в fdroiddata/metadata/com.nekabr.recomp.yml.
+#   4. Проверьте сборку через `fdroid build com.nekabr.recomp:1`.
+#
+# Flutter-рецепт требует сеть в init (flutter pub get) и NDK 27 для
+# flutter_zxing. Если сборка не воспроизводится, F-Droid может попросить
+# зафиксировать версии зависимостей или собирать через srclib.
+
+Categories:
+  - Health & Fitness
+License: GPL-3.0-or-later
+AuthorName: nekabr
+AuthorEmail: q123dbb@gmail.com
+SourceCode: https://github.com/<user>/nefitness
+IssueTracker: https://github.com/<user>/nefitness/issues
+Changelog: https://github.com/<user>/nefitness/releases
+AutoName: neFitness
+Summary: Nutrition, measurements, workouts and an AI coach — offline
+Description: |-
+  neFitness is a local-first body recomposition tracker: nutrition, body
+  measurements, home workouts and Health Connect. All data stays on the phone in
+  SQLite. There is no backend, no account, no ads and no analytics.
+
+  Features: food diary with calories and macros, barcode scanning and meal
+  recognition; weight, body fat and muscle mass charts; two workout programs
+  with timers; Health Connect steps, calories, sleep and workouts; an AI coach
+  that uses your own API key and remembers important facts; encrypted backups
+  to WebDAV or a folder you choose.
+
+  The API key is stored in the Android Keystore and is never included in
+  backups.
+
+RepoType: git
+Repo: https://github.com/<user>/nefitness.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    sudo:
+      - apt-get update || apt-get update
+      - apt-get install -y curl unzip openjdk-17-jdk-headless
+    init: |
+      curl -LO https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.7-stable.tar.xz
+      tar xf flutter_linux_3.38.7-stable.tar.xz
+      export PATH="$PWD/flutter/bin:$PATH"
+      flutter config --no-analytics
+      flutter pub get
+    build:
+      - export PATH="$PWD/flutter/bin:$PATH"
+      - flutter build apk --release
+    output: build/app/outputs/flutter-apk/app-release.apk
+    ndk: 27.0.12077973
+    autoUpdateMode: Version
+    updateCheckMode: Tags
+
+MaintainerNotes: |-
+  Flutter 3.38.7 / Dart 3.10.7. Google Play Services and ML Kit are not used:
+  backups go through SAF and barcodes through flutter_zxing.

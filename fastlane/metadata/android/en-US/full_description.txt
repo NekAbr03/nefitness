@@ -1,0 +1,21 @@
+neFitness is a local-first body recomposition tracker: nutrition, body
+measurements, home workouts and Health Connect. All data stays on the phone in
+SQLite. There is no backend, no account, no ads and no analytics.
+
+Features:
+
+• Food diary with calories and macros, quick add, barcode scanning and meal
+  recognition from text or a photo.
+• Weight, body fat and muscle mass measurements with progress charts.
+• Two workout programs, a weekly schedule, set and rest timers.
+• Health Connect: steps, active calories, sleep and workouts.
+• AI coach with your own API key: remembers important facts, sees your calendar,
+  sleep and workouts, and can update weight, goals and schedule.
+• Backups to WebDAV or a folder you choose (Google Drive, Downloads, SD card)
+  with AES-256-GCM encryption.
+• Material You: colors from your wallpaper, clean Material 3 navigation.
+
+The API key is stored in the Android Keystore and is never included in backups.
+
+License: GNU GPL v3.0 or later. Source code is available in the project
+repository.
