@@ -189,7 +189,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 96),
         child: FloatingActionButton.extended(
           heroTag: 'add-food',
           onPressed: () => showFoodCaptureSheet(context, day: day),

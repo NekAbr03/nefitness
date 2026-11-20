@@ -80,7 +80,9 @@ class _NavPill extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -223,16 +225,20 @@ class _CoachButton extends StatelessWidget {
       label: 'Тренер',
       child: Tooltip(
         message: 'Тренер',
-        child: Material(
-          color: selected ? scheme.primary : scheme.primaryContainer,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: NavigationTokens.coachDiameter,
-              height: NavigationTokens.coachDiameter,
+        child: SizedBox(
+          width: NavigationTokens.coachDiameter,
+          height: NavigationTokens.coachDiameter,
+          child: Material(
+            color: selected ? scheme.primary : scheme.primaryContainer,
+            shape: CircleBorder(
+              side: BorderSide(
+                color: selected ? Colors.transparent : scheme.outlineVariant,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
               child: Icon(
                 selected ? Icons.psychology : Icons.psychology_outlined,
                 size: NavigationTokens.coachIconSize,
