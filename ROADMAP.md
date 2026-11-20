@@ -15,11 +15,9 @@
 
 ## В работе
 
-- [ ] **FOSS-вариант для F-Droid**:
-  - Google Drive через SAF-папку вместо OAuth/Play Services;
-  - замена `mobile_scanner` (ML Kit) на `flutter_zxing`;
-  - `LICENSE`, публичный репозиторий, metadata и воспроизводимая сборка.
-  - Подробности: `docs/FDROID.md`.
+- [x] **FOSS-вариант для F-Droid**: Google Drive через SAF-папку,
+  ZXing вместо ML Kit, без Play Services. Осталось выбрать LICENSE,
+  создать публичный репозиторий и metadata (`docs/FDROID.md`).
 
 ## Очередь
 

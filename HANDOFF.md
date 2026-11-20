@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **65**, `flutter analyze` чисто.
+- Тесты: **66**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -86,12 +86,12 @@
   формат `.nefbackup`; пароль в Keystore, в файл не попадает.
 - Автобэкап раз в день при запуске, настройки провайдера/авто/retention.
 - Восстановление из списка файлов с подтверждением и инвалидацией экранов.
-- **Google Drive**: OAuth-проект `neFitness` (`nefitness`), Drive API,
-  scope `drive.file`, Android + Web OAuth clients. Вход через
-  `google_sign_in`, файлы в папке `neFitness`, тот же формат и шифрование.
-  Вход открывается только по кнопке «Подключить»; загрузка/восстановление
-  используют кэш сессии, автобэкап Drive после перезапуска не открывает
-  окно входа. Подробности и client ID — `docs/GOOGLE_DRIVE.md`.
+- **Google Drive больше не через OAuth.** Бэкапы пишутся в папку, выбранную
+  системным SAF-picker: Google Drive, Downloads, SD-карта, Nextcloud.
+  Приложение видит только выбранную папку, доступ ко всем файлам не нужен.
+  Это убирает Play Services, старый экран авторизации и подходит для F-Droid.
+- Android-клиент Google Cloud и OAuth-проект `neFitness` больше не используются;
+  их можно удалить.
 - JSON-экспорт остаётся переносимым: его можно отправить тренеру/ИИ для
   обсуждения; для восстановления — облачный бэкап.
 - SHA-1 debug-ключа (текущая подпись release):
@@ -146,10 +146,10 @@
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → 79.4 МБ. Для телефона:
-  `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi / Tailscale), Taildrop, ADB или
-  GitHub Actions (`.github/workflows/android-apk.yml`). Подробно —
-  `docs/APK_DELIVERY.md`.
+- APK: `flutter build apk --release` → **69.8 МБ** (без ML Kit/Play
+  Services). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
+  Tailscale), Taildrop, ADB или GitHub Actions
+  (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
   `cmd.exe` вместо `sh` для Windows). Сессия трекается, трейлер
   `Entire-Checkpoint` в коммиты добавляется, но чекпоинт не собирается:
@@ -160,10 +160,10 @@
 
 ## Дальше (согласовано)
 
-1. **FOSS-вариант для F-Droid** — следующий большой шаг. Нужно убрать
-   `google_sign_in` (Play Services), заменить `mobile_scanner` (ML Kit) на
-   ZXing, перевести Google Drive на SAF-папку, добавить LICENSE и metadata.
-   План: `docs/FDROID.md`.
+1. **FOSS-вариант для F-Droid** — код готов: Google Drive через SAF-папку,
+   ZXing вместо ML Kit, без Play Services (APK 69.8 МБ). Осталось выбрать
+   LICENSE, создать публичный репозиторий, metadata и проверить APK на
+   отсутствие Google-зависимостей. План: `docs/FDROID.md`.
 2. **Сон за сегодня**: 4:21 в приложении против 3:27 в GadgetBridge /
    Google Fit / Sleep as Android.
 3. Виджеты, поточный ввод, доступ к еде, напитки.

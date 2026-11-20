@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/cloud_backup_file.dart';
 import '../../data/models/enums.dart';
 import '../../data/services/cloud_credentials_store.dart';
-import '../../data/services/google_drive_service.dart';
 import '../../providers/backup_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../common/format.dart';
@@ -71,14 +70,6 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
         ).showSnackBar(SnackBar(content: Text(message)));
       }
     } catch (error) {
-      if (error is GoogleDriveException && error.cancelled) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Вход в Google отменён')),
-          );
-        }
-        return;
-      }
       if (mounted) setState(() => _error = '$error');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -145,21 +136,22 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     });
   }
 
-  Future<void> _connectGoogle() async {
+  Future<void> _pickFolder() async {
     await _run(() async {
-      final email = await ref.read(backupActionsProvider).connectGoogleDrive();
-      return 'Google Drive подключён: $email';
+      final name = await ref.read(backupActionsProvider).pickFolder();
+      if (name == null) return null;
+      return 'Папка выбрана: $name';
     });
   }
 
-  Future<void> _disconnectGoogle() async {
+  Future<void> _disconnectFolder() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Отключить Google Drive?'),
+        title: const Text('Отключить папку?'),
         content: const Text(
-          'Приложение забудет доступ к Drive. Созданные бэкапы останутся '
-          'в папке neFitness.',
+          'Приложение забудет доступ к выбранной папке. Созданные бэкапы '
+          'останутся на месте.',
         ),
         actions: [
           TextButton(
@@ -175,8 +167,8 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     );
     if (confirmed != true) return;
     await _run(() async {
-      await ref.read(backupActionsProvider).disconnectGoogleDrive();
-      return 'Google Drive отключён';
+      await ref.read(backupActionsProvider).disconnectFolder();
+      return 'Папка отключена';
     });
   }
 
@@ -225,9 +217,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     final files = ref.watch(backupFilesProvider);
     final hasPassword = ref.watch(encryptionPasswordProvider).asData?.value;
     final settingsValue = settings.asData?.value;
-    final googleConnected =
-        settingsValue?.backupProvider == BackupProvider.googleDrive &&
-        ref.watch(googleDriveServiceProvider).isConnected;
+    final folder = ref.watch(folderLocationProvider).asData?.value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Облачный бэкап')),
@@ -400,7 +390,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Google Drive',
+                                'Папка на устройстве или в облаке',
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -409,31 +399,41 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                             Chip(
                               visualDensity: VisualDensity.compact,
                               avatar: Icon(
-                                googleConnected
-                                    ? Icons.check_circle
-                                    : Icons.link_off,
+                                folder == null
+                                    ? Icons.folder_off_outlined
+                                    : Icons.folder,
                                 size: 16,
                               ),
                               label: Text(
-                                googleConnected ? 'подключён' : 'не подключён',
+                                folder == null ? 'не выбрана' : 'выбрана',
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Файлы лежат в папке neFitness на Моём диске. '
-                          'Доступ ограничен scope drive.file: приложение видит '
-                          'только созданные им бэкапы.',
+                          'Выберите папку в Downloads, Google Drive, Nextcloud '
+                          'или на SD-карте. Приложение получит доступ только к '
+                          'этой папке и будет писать туда свои бэкапы. Доступ ко '
+                          'всем файлам не нужен.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             height: 1.4,
                           ),
                         ),
+                        if (folder != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Текущая папка: ${folder.name}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 12),
-                        if (!googleConnected)
+                        if (folder == null)
                           FilledButton.icon(
-                            onPressed: _busy ? null : _connectGoogle,
+                            onPressed: _busy ? null : _pickFolder,
                             icon: _busy
                                 ? const SizedBox(
                                     width: 18,
@@ -442,31 +442,46 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.login, size: 18),
-                            label: const Text('Подключить Google Drive'),
+                                : const Icon(Icons.folder_open, size: 18),
+                            label: const Text('Выбрать папку'),
                           )
                         else ...[
                           if (settingsValue.backupProvider !=
-                              BackupProvider.googleDrive)
+                              BackupProvider.folder)
                             FilledButton.tonalIcon(
                               onPressed: _busy
                                   ? null
                                   : () => _run(() async {
                                       await ref
                                           .read(backupActionsProvider)
-                                          .setProvider(
-                                            BackupProvider.googleDrive,
-                                          );
-                                      return 'Выбран Google Drive';
+                                          .setProvider(BackupProvider.folder);
+                                      return 'Выбрана папка для бэкапов';
                                     }),
-                              icon: const Icon(Icons.cloud_outlined, size: 18),
-                              label: const Text('Использовать Google Drive'),
+                              icon: const Icon(Icons.folder_outlined, size: 18),
+                              label: const Text('Использовать папку'),
                             ),
                           const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: _busy ? null : _disconnectGoogle,
-                            icon: const Icon(Icons.logout, size: 18),
-                            label: const Text('Отключить'),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _busy ? null : _pickFolder,
+                                  icon: const Icon(
+                                    Icons.drive_file_move_outline,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Сменить'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _busy ? null : _disconnectFolder,
+                                  icon: const Icon(Icons.logout, size: 18),
+                                  label: const Text('Отключить'),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ],
@@ -579,7 +594,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                                           BackupProvider.none
                                       ? 'Облако не выбрано или файлов пока нет.'
                                       : 'Пока нет файлов. Проверьте доступ к '
-                                            '${settingsValue.backupProvider == BackupProvider.googleDrive ? 'Google Drive' : 'WebDAV'}.',
+                                            '${settingsValue.backupProvider == BackupProvider.folder ? 'выбранной папке' : 'WebDAV'}.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),

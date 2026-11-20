@@ -209,7 +209,7 @@ enum ExerciseKind {
 enum BackupProvider {
   none('none', 'Не подключено'),
   webdav('webdav', 'WebDAV'),
-  googleDrive('google_drive', 'Google Drive');
+  folder('folder', 'Папка');
 
   const BackupProvider(this.code, this.label);
 
@@ -220,6 +220,8 @@ enum BackupProvider {
     for (final value in values) {
       if (value.code == code) return value;
     }
+    // Старые настройки Google Drive OAuth мигрируют в SAF-папку.
+    if (code == 'google_drive') return BackupProvider.folder;
     return BackupProvider.none;
   }
 }

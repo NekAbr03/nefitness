@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/cloud_backup_file.dart';
 import '../data/models/enums.dart';
+import '../data/models/saf_folder.dart';
 import '../data/services/cloud_backup_service.dart';
 import '../data/services/cloud_credentials_store.dart';
-import '../data/services/google_drive_service.dart';
+import '../data/services/saf_folder_service.dart';
 import '../data/services/webdav_client.dart';
 import 'app_providers.dart';
 import 'calendar_providers.dart';
@@ -20,8 +21,12 @@ final cloudCredentialsProvider = Provider<CloudCredentialsStore>(
   (ref) => CloudCredentialsStore(),
 );
 
-final googleDriveServiceProvider = Provider<GoogleDriveService>((ref) {
-  return GoogleDriveService();
+final safFolderServiceProvider = Provider<SafFolderService>((ref) {
+  return SafFolderService();
+});
+
+final folderLocationProvider = FutureProvider<SafFolder?>((ref) {
+  return ref.watch(cloudCredentialsProvider).readFolder();
 });
 
 final webDavCredentialsProvider = FutureProvider<WebDavCredentials>((ref) {
@@ -36,7 +41,7 @@ final cloudBackupServiceProvider = Provider<CloudBackupService>((ref) {
   return CloudBackupService(
     ref.watch(appDatabaseProvider),
     credentials: ref.watch(cloudCredentialsProvider),
-    googleDrive: ref.watch(googleDriveServiceProvider),
+    safFolder: ref.watch(safFolderServiceProvider),
   );
 });
 
@@ -105,19 +110,23 @@ class BackupActions {
     _ref.invalidate(encryptionPasswordProvider);
   }
 
-  Future<String> connectGoogleDrive() async {
-    final email = await _ref.read(googleDriveServiceProvider).connect();
-    await setProvider(BackupProvider.googleDrive);
+  Future<String?> pickFolder() async {
+    final folder = await _ref.read(safFolderServiceProvider).pickFolder();
+    if (folder == null) return null;
+    await _credentials.saveFolder(folder);
+    await setProvider(BackupProvider.folder);
+    _ref.invalidate(folderLocationProvider);
     _ref.invalidate(backupFilesProvider);
-    return email;
+    return folder.name;
   }
 
-  Future<void> disconnectGoogleDrive() async {
-    await _ref.read(googleDriveServiceProvider).disconnect();
+  Future<void> disconnectFolder() async {
+    await _credentials.clearFolder();
     final settings = await _ref.read(settingsControllerProvider.future);
-    if (settings.backupProvider == BackupProvider.googleDrive) {
+    if (settings.backupProvider == BackupProvider.folder) {
       await setProvider(BackupProvider.none);
     }
+    _ref.invalidate(folderLocationProvider);
     _ref.invalidate(backupFilesProvider);
   }
 

@@ -10,7 +10,7 @@ class CloudBackupFile {
     this.modified,
   });
 
-  /// Идентификатор в облаке (для Google Drive). Для WebDAV не нужен.
+  /// Идентификатор в выбранной папке (SAF document URI). Для WebDAV не нужен.
   final String? remoteId;
   final String name;
   final int size;

@@ -1020,7 +1020,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
         _Section(
           title: 'Облачный бэкап',
           subtitle:
-              'Копия базы в WebDAV или Google Drive. JSON можно зашифровать '
+              'Копия базы в WebDAV или выбранную папку — Google Drive, '
+              'Downloads, SD-карту или Nextcloud. JSON можно зашифровать '
               'паролем; API-ключ и пароли в файл не попадают.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

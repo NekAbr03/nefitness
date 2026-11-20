@@ -14,10 +14,10 @@ Health Connect. Собственного бэкенда нет: SQLite на ус
 | HTTP | `http` | 1.6.0 |
 | Health Connect | `health` | 13.3.2 |
 | Разрешения | `permission_handler` | 12.0.3 |
-| Штрихкоды | `mobile_scanner` | 7.5.0 |
+| Штрихкоды | `flutter_zxing` | 2.2.1 |
 | Фото | `image_picker` + `flutter_image_compress` | 1.2.3 / 2.5.1 |
 | Графики | `fl_chart` | 1.3.1 |
-| Бэкап | `file_picker` + `share_plus` | 13.4.0 / 13.3.1 |
+| Бэкап | `file_picker` + `share_plus` + SAF | 13.4.0 / 13.3.1 |
 
 Версии подобраны под установленный Flutter 3.38.7 / Dart 3.10.7: более свежие
 релизы части пакетов требуют Dart 3.12 и Flutter 3.41+ (`permission_handler 13`

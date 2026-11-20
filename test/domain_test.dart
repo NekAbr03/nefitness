@@ -202,4 +202,9 @@ void main() {
       expect(settings.isProviderConfigured, isFalse);
     });
   });
+
+  test('старый Google Drive мигрирует в SAF-папку', () {
+    expect(BackupProvider.fromCode('google_drive'), BackupProvider.folder);
+    expect(BackupProvider.fromCode('folder'), BackupProvider.folder);
+  });
 }

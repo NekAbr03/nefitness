@@ -7,7 +7,7 @@ import '../db/app_database.dart';
 import 'backup_cipher.dart';
 import 'backup_service.dart';
 import 'cloud_credentials_store.dart';
-import 'google_drive_service.dart';
+import 'saf_folder_service.dart';
 import 'webdav_client.dart';
 
 class CloudBackupException implements Exception {
@@ -19,39 +19,38 @@ class CloudBackupException implements Exception {
   String toString() => message;
 }
 
-/// Облачные бэкапы: экспорт локальной базы, шифрование, WebDAV и Drive.
+/// Облачные бэкапы: экспорт локальной базы, шифрование, WebDAV и SAF-папка.
 ///
-/// OAuth-токены Google Drive живут в памяти/Keystore, а не в SQLite.
+/// SAF-папка может быть Google Drive, Downloads, SD-картой или Nextcloud:
+/// приложение не получает доступ ко всем файлам.
 class CloudBackupService {
   CloudBackupService(
     this._db, {
     CloudCredentialsStore? credentials,
     BackupCipher cipher = const BackupCipher(),
-    GoogleDriveService? googleDrive,
+    SafFolderService? safFolder,
   }) : _credentials = credentials ?? CloudCredentialsStore(),
        _cipher = cipher,
-       _google = googleDrive ?? GoogleDriveService();
+       _saf = safFolder ?? SafFolderService();
 
   final AppDatabase _db;
   final CloudCredentialsStore _credentials;
   final BackupCipher _cipher;
-  final GoogleDriveService _google;
+  final SafFolderService _saf;
 
   Future<List<CloudBackupFile>> list(BackupProvider provider) async {
     if (provider == BackupProvider.webdav) {
       return (await _webdav()).list();
     }
-    if (provider == BackupProvider.googleDrive) {
-      return _google.list(interactive: false);
+    if (provider == BackupProvider.folder) {
+      final folder = await _credentials.readFolder();
+      if (folder == null) return const [];
+      return _saf.list(folder.uri);
     }
     return const [];
   }
 
-  Future<String> uploadNow(
-    BackupProvider provider, {
-    DateTime? now,
-    bool interactive = false,
-  }) async {
+  Future<String> uploadNow(BackupProvider provider, {DateTime? now}) async {
     if (provider == BackupProvider.none) {
       throw const CloudBackupException('Сначала выберите облако для бэкапа');
     }
@@ -76,9 +75,15 @@ class CloudBackupService {
       final client = await _webdav();
       await client.upload(name, bytes);
       await _prune(client, settings.backupKeep);
-    } else if (provider == BackupProvider.googleDrive) {
-      await _google.upload(name, bytes, interactive: interactive);
-      await _pruneGoogle(settings.backupKeep);
+    } else if (provider == BackupProvider.folder) {
+      final folder = await _credentials.readFolder();
+      if (folder == null) {
+        throw const CloudBackupException(
+          'Сначала выберите папку для бэкапов в настройках',
+        );
+      }
+      await _saf.write(folder.uri, name, bytes);
+      await _pruneFolder(folder.uri, settings.backupKeep);
     } else {
       throw const CloudBackupException('Неизвестный провайдер бэкапа');
     }
@@ -104,8 +109,8 @@ class CloudBackupService {
     if (provider == BackupProvider.webdav) {
       final client = await _webdav();
       bytes = await client.download(file.name);
-    } else if (provider == BackupProvider.googleDrive) {
-      bytes = await _google.download(file, interactive: false);
+    } else if (provider == BackupProvider.folder) {
+      bytes = await _saf.read(file);
     } else {
       throw const CloudBackupException('Облако не выбрано');
     }
@@ -143,11 +148,7 @@ class CloudBackupService {
       return null;
     }
     try {
-      return await uploadNow(
-        settings.backupProvider,
-        now: stamp,
-        interactive: false,
-      );
+      return await uploadNow(settings.backupProvider, now: stamp);
     } catch (_) {
       return null;
     }
@@ -184,15 +185,13 @@ class CloudBackupService {
     }
   }
 
-  Future<void> _pruneGoogle(int keep) async {
+  Future<void> _pruneFolder(String folderUri, int keep) async {
     final safeKeep = keep.clamp(1, 50).toInt();
     try {
-      final files = await _google.list(interactive: false);
+      final files = await _saf.list(folderUri);
       for (final file in files.skip(safeKeep)) {
-        final id = file.remoteId;
-        if (id == null || id.isEmpty) continue;
         try {
-          await _google.delete(id, interactive: false);
+          await _saf.delete(file);
         } catch (_) {
           // Не ломаем загрузку из-за неудачного удаления старого файла.
         }
