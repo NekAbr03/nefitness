@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../db/app_database.dart';
+import '../db/drink_kinds.dart';
 import '../db/tables.dart';
 
 /// Полный JSON-бэкап локальной базы (без API-ключа — он в secure storage).
@@ -136,6 +137,7 @@ class BackupService {
 
     // Если бэкап старый и в нём нет новых справочников — досеваем.
     await _db.ensureReferenceData();
+    await normalizeDrinkKinds(_db.raw);
   }
 
   Future<Map<String, String>> _restoreChatImages(Object? raw) async {

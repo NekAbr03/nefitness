@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **83**, `flutter analyze` чисто.
+- Тесты: **85**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -24,6 +24,9 @@
 **Напитки и виджет**
 - Напитки — полноценная категория дневника рядом с завтраком/обедом/ужином/
   перекусом. В неё добавляются только напитки; еда туда не переносится.
+- Старые записи «Капучино», «Кола», «Энергетический напиток» миграция v16
+  переносит в «Напитки» и проставляет `drink_kind`; продукты в библиотеке
+  тоже размечаются.
 - Колу/сок/кофе можно распознать как еду: текстом, фото или штрихкодом.
   AI-парсер возвращает `drink_kind`, OpenFoodFacts определяет его по
   категориям; объём в мл, КБЖУ в общем итоге.
@@ -161,7 +164,7 @@
 - Календарь: если он подключён, смены берутся из событий; ручной импорт
   отключается (выбор «Из календаря / Вручную»).
 
-## База (schema v15)
+## База (schema v16)
 
 `user_profile`, `measurements`, `food_products` (+`drink_kind`),
 `food_entries` (+`drink_kind`), `health_days` (+workout_count/minutes),
@@ -177,7 +180,8 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
 `synced_at`; индекс по `start_at`.
 Настройки бэкапа: `backup_provider`, `backup_auto`, `backup_last_at`,
 `backup_keep`. Источник смен: `use_calendar_shifts` (v12). Напитки:
-`food_entries.drink_kind` (v13), `food_products.drink_kind` (v15). Фото чата:
+`food_entries.drink_kind` (v13), `food_products.drink_kind` (v15), миграция
+старых напитков в категорию «Напитки» (v16). Фото чата:
 `chat_messages.image_path` (v14).
 
 Важно:
@@ -187,12 +191,12 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → **71.5 МБ** (без ML Kit/Play
+- APK: `flutter build apk --release` → **71.7 МБ** (без ML Kit/Play
   Services, с виджетом). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
   Tailscale), Taildrop, ADB или GitHub Actions
   (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
-  Текущий SHA256: `FEDD5358E2FCEA81D48E6C51F72915BFCEF5972131E4048F06D21C9D9D69556D`.
-  Установлен на Pixel 8 Pro поверх 1.0.0; данные и схема v15 сохранились.
+  Текущий SHA256: `7BA4588E63A783FD216F0C91CD947A5AFC697A2222FB4E1F035FBE59A2B1AC13`.
+  Установлен на Pixel 8 Pro поверх 1.0.0; данные и схема v16 сохранились.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
   `cmd.exe` вместо `sh` для Windows). Сессия трекается, трейлер
   `Entire-Checkpoint` в коммиты добавляется, но чекпоинт не собирается:

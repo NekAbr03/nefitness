@@ -175,36 +175,45 @@ class _EntryTile extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              LongPressDraggable<FoodEntry>(
-                data: entry,
-                hapticFeedbackOnStart: true,
-                dragAnchorStrategy: pointerDragAnchorStrategy,
-                feedback: _DragChip(entry: entry),
-                childWhenDragging: Opacity(
-                  opacity: 0.35,
-                  child: Icon(
-                    Icons.more_vert,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
+              MenuAnchor(
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: onEdit,
+                    child: const Text('Изменить'),
                   ),
-                ),
-                child: PopupMenuButton<String>(
-                  tooltip: 'Действия или перетащите в другой приём',
-                  icon: Icon(
-                    Icons.more_vert,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
+                  MenuItemButton(
+                    onPressed: onDelete,
+                    child: const Text('Удалить'),
                   ),
-                  padding: EdgeInsets.zero,
-                  onSelected: (value) {
-                    if (value == 'edit') onEdit();
-                    if (value == 'delete') onDelete();
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Изменить')),
-                    PopupMenuItem(value: 'delete', child: Text('Удалить')),
-                  ],
-                ),
+                ],
+                builder: (context, controller, child) =>
+                    LongPressDraggable<FoodEntry>(
+                      data: entry,
+                      hapticFeedbackOnStart: true,
+                      dragAnchorStrategy: pointerDragAnchorStrategy,
+                      feedback: _DragChip(entry: entry),
+                      childWhenDragging: Opacity(
+                        opacity: 0.35,
+                        child: Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      child: IconButton(
+                        tooltip: null,
+                        onPressed: () => controller.isOpen
+                            ? controller.close()
+                            : controller.open(),
+                        icon: Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
               ),
             ],
           ),

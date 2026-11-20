@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/day_key.dart';
+import '../../core/drink_kind.dart';
 import 'enums.dart';
 import 'map_codec.dart';
 import 'nutrition_facts.dart';
@@ -157,12 +158,13 @@ class FoodEntry {
 
   factory FoodEntry.fromMap(Map<String, Object?> map) {
     final consumedAt = dateFrom(map['consumed_at']);
+    final name = stringOrNull(map['name']) ?? 'Без названия';
     return FoodEntry(
       id: intOrNull(map['id']),
       day: stringOrNull(map['day']) ?? dayKey(consumedAt),
       consumedAt: consumedAt,
       mealType: MealType.fromCode(stringOrNull(map['meal_type'])),
-      name: stringOrNull(map['name']) ?? 'Без названия',
+      name: name,
       brand: stringOrNull(map['brand']),
       barcode: stringOrNull(map['barcode']),
       grams: doubleOr(map['grams']),
@@ -176,7 +178,9 @@ class FoodEntry {
       source: FoodSource.fromCode(stringOrNull(map['source'])),
       productId: intOrNull(map['product_id']),
       photoPath: stringOrNull(map['photo_path']),
-      drinkKind: DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])),
+      drinkKind:
+          DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])) ??
+          inferDrinkKind(name),
       createdAt: dateOrNull(map['created_at']) ?? consumedAt,
     );
   }

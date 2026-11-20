@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/drink_kind.dart';
 import 'enums.dart';
 import 'map_codec.dart';
 import 'nutrition_facts.dart';
@@ -119,27 +120,32 @@ class FoodProduct {
     'updated_at': dateToMs(updatedAt),
   };
 
-  factory FoodProduct.fromMap(Map<String, Object?> map) => FoodProduct(
-    id: intOrNull(map['id']),
-    barcode: stringOrNull(map['barcode']),
-    name: stringOrNull(map['name']) ?? 'Без названия',
-    brand: stringOrNull(map['brand']),
-    per100: NutritionFacts(
-      kcal: doubleOr(map['kcal_per_100g']),
-      proteinG: doubleOr(map['protein_per_100g']),
-      fatG: doubleOr(map['fat_per_100g']),
-      carbsG: doubleOr(map['carbs_per_100g']),
-      fiberG: doubleOr(map['fiber_per_100g']),
-    ),
-    defaultGrams: doubleOr(map['default_grams'], defaultPortionGrams),
-    drinkKind: DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])),
-    isFavorite: boolFrom(map['is_favorite']),
-    useCount: intOr(map['use_count']),
-    lastUsedAt: dateOrNull(map['last_used_at']),
-    source: FoodSource.fromCode(stringOrNull(map['source'])),
-    createdAt: dateFrom(map['created_at']),
-    updatedAt: dateFrom(map['updated_at']),
-  );
+  factory FoodProduct.fromMap(Map<String, Object?> map) {
+    final name = stringOrNull(map['name']) ?? 'Без названия';
+    return FoodProduct(
+      id: intOrNull(map['id']),
+      barcode: stringOrNull(map['barcode']),
+      name: name,
+      brand: stringOrNull(map['brand']),
+      per100: NutritionFacts(
+        kcal: doubleOr(map['kcal_per_100g']),
+        proteinG: doubleOr(map['protein_per_100g']),
+        fatG: doubleOr(map['fat_per_100g']),
+        carbsG: doubleOr(map['carbs_per_100g']),
+        fiberG: doubleOr(map['fiber_per_100g']),
+      ),
+      defaultGrams: doubleOr(map['default_grams'], defaultPortionGrams),
+      drinkKind:
+          DrinkKind.tryFromCode(stringOrNull(map['drink_kind'])) ??
+          inferDrinkKind(name),
+      isFavorite: boolFrom(map['is_favorite']),
+      useCount: intOr(map['use_count']),
+      lastUsedAt: dateOrNull(map['last_used_at']),
+      source: FoodSource.fromCode(stringOrNull(map['source'])),
+      createdAt: dateFrom(map['created_at']),
+      updatedAt: dateFrom(map['updated_at']),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>

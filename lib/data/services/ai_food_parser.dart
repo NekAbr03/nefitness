@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/drink_kind.dart';
 import '../models/app_settings.dart';
 import '../models/enums.dart';
 import '../models/food_product.dart';
@@ -1564,49 +1565,7 @@ $context
   }
 
   /// Страховка, если модель не вернула drink_kind.
-  DrinkKind? _guessDrinkKind(String name) {
-    final text = name.toLowerCase();
-    bool hasAny(List<String> words) {
-      for (final word in words) {
-        final pattern = RegExp(
-          '(^|[^a-zа-яё0-9])${RegExp.escape(word)}([^a-zа-яё0-9]|\$)',
-          caseSensitive: false,
-          unicode: true,
-        );
-        if (pattern.hasMatch(text)) return true;
-      }
-      return false;
-    }
-
-    if (hasAny(const ['кола', 'cola', 'пепси', 'pepsi', 'спрайт', 'sprite'])) {
-      return DrinkKind.soda;
-    }
-    if (hasAny(const ['сок', 'juice', 'нектар', 'nectar'])) {
-      return DrinkKind.juice;
-    }
-    if (hasAny(const ['кофе', 'coffee', 'латте', 'latte', 'капучино'])) {
-      return DrinkKind.coffee;
-    }
-    if (hasAny(const ['чай', 'tea'])) return DrinkKind.tea;
-    if (hasAny(const ['вода', 'water'])) return DrinkKind.water;
-    if (hasAny(const [
-      'пиво',
-      'beer',
-      'вино',
-      'wine',
-      'водка',
-      'vodka',
-      'виски',
-      'whisky',
-      'whiskey',
-    ])) {
-      return DrinkKind.alcohol;
-    }
-    if (hasAny(const ['лимонад', 'lemonade', 'газировка'])) {
-      return DrinkKind.soda;
-    }
-    return null;
-  }
+  DrinkKind? _guessDrinkKind(String name) => inferDrinkKind(name);
 
   String _extractJson(String raw) {
     final cleaned = raw.trim();

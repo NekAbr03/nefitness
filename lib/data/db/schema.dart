@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'drink_kinds.dart';
 import 'tables.dart';
 
 /// DDL версии схемы 1.
@@ -591,4 +592,12 @@ Future<void> upgradeToV15(DatabaseExecutor db) async {
   for (final statement in kSchemaV15) {
     await db.execute(statement);
   }
+}
+
+/// DDL версии 16: без новых колонок, но старые напитки переносятся в
+/// категорию «Напитки» и получают `drink_kind`.
+const List<String> kSchemaV16 = <String>[];
+
+Future<void> upgradeToV16(DatabaseExecutor db) async {
+  await normalizeDrinkKinds(db);
 }

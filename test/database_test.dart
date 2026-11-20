@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ne_fitness/core/day_key.dart';
 import 'package:ne_fitness/data/db/app_database.dart';
+import 'package:ne_fitness/data/db/drink_kinds.dart';
 import 'package:ne_fitness/data/services/backup_service.dart';
 import 'package:ne_fitness/data/services/coach_tools.dart';
 import 'package:ne_fitness/data/models/enums.dart';
@@ -222,6 +223,45 @@ void main() {
     final totals = await db.entries.totalsForDay(day);
     expect(totals.forMeal(MealType.drinks).kcal, 120);
     expect(totals.totals.kcal, 120);
+  });
+
+  test('старые напитки переносятся в категорию «Напитки»', () async {
+    final day = '2026-11-18';
+    final at = dayStart(day).add(const Duration(hours: 9));
+
+    await db.entries.insert(
+      FoodEntry.create(
+        consumedAt: at,
+        mealType: MealType.breakfast,
+        name: 'Капучино',
+        grams: 360,
+        facts: const NutritionFacts(
+          kcal: 103,
+          proteinG: 6.1,
+          fatG: 4.7,
+          carbsG: 8.6,
+        ),
+      ),
+    );
+    await db.entries.insert(
+      FoodEntry.create(
+        consumedAt: at.add(const Duration(hours: 1)),
+        mealType: MealType.breakfast,
+        name: 'Шоколад',
+        grams: 30,
+        facts: const NutritionFacts(kcal: 160),
+      ),
+    );
+
+    await normalizeDrinkKinds(db.raw);
+
+    final entries = await db.entries.forDay(day);
+    final cappuccino = entries.firstWhere((entry) => entry.name == 'Капучино');
+    final chocolate = entries.firstWhere((entry) => entry.name == 'Шоколад');
+    expect(cappuccino.mealType, MealType.drinks);
+    expect(cappuccino.drinkKind, DrinkKind.coffee);
+    expect(chocolate.mealType, MealType.breakfast);
+    expect(chocolate.drinkKind, isNull);
   });
 
   test('суммы по диапазону дней сгруппированы по датам', () async {
