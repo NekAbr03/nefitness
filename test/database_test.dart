@@ -7,6 +7,7 @@ import 'package:ne_fitness/data/models/enums.dart';
 import 'package:ne_fitness/data/models/chat_message.dart';
 import 'package:ne_fitness/data/models/coach_action.dart';
 import 'package:ne_fitness/data/models/coach_memory.dart';
+import 'package:ne_fitness/data/models/calendar_event.dart';
 import 'package:ne_fitness/data/models/exercise_log.dart';
 import 'package:ne_fitness/data/models/food_entry.dart';
 import 'package:ne_fitness/data/models/food_product.dart';
@@ -422,6 +423,16 @@ void main() {
       category: 'health',
       value: 'Спит с 1:00 до 8:00, легко просыпается.',
     );
+    await db.calendar.replaceAll([
+      CalendarEvent(
+        eventId: 'cal-1',
+        calendarId: '1',
+        title: 'Тренировка',
+        startAt: now.add(const Duration(hours: 2)),
+        endAt: now.add(const Duration(hours: 3)),
+        syncedAt: now,
+      ),
+    ], syncedAt: now);
 
     final service = BackupService(db);
     final backup = await service.exportJson();
@@ -442,6 +453,7 @@ void main() {
     expect(await db.measurements.count(), 1);
     expect(await db.workoutPlans.coachNoteFor('2026-11-19'), 'Сократить объём');
     expect((await db.memories.byKey('sleep'))?.value, contains('1:00'));
+    expect(await db.calendar.count(), 1);
   });
 
   test('действия чата сохраняются и помечаются применёнными', () async {
@@ -514,6 +526,55 @@ void main() {
     expect(forgotten, contains('"deleted":true'));
     expect(await db.memories.count(), 0);
   });
+
+  test(
+    'календарь кэшируется, настройки и инструмент тренера работают',
+    () async {
+      final settings = await db.settings.getOrCreate();
+      await db.settings.save(
+        settings.copyWith(
+          calendarEnabled: true,
+          calendarId: '42',
+          calendarName: 'Личный',
+          trainingRemindersEnabled: true,
+          trainingReminderMinutes: 30,
+        ),
+      );
+      final loaded = await db.settings.get();
+      expect(loaded?.calendarEnabled, isTrue);
+      expect(loaded?.calendarId, '42');
+      expect(loaded?.trainingReminderMinutes, 30);
+
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day, 15);
+      await db.calendar.replaceAll([
+        CalendarEvent(
+          eventId: 'event-1',
+          calendarId: '42',
+          calendarName: 'Личный',
+          title: 'Встреча с врачом',
+          startAt: start,
+          endAt: start.add(const Duration(hours: 1)),
+          syncedAt: now,
+        ),
+      ], syncedAt: now);
+
+      final events = await db.calendar.between(
+        DateTime(now.year, now.month, now.day),
+        DateTime(now.year, now.month, now.day).add(const Duration(days: 1)),
+      );
+      expect(events.length, 1);
+      expect(events.single.title, 'Встреча с врачом');
+
+      final toolbox = CoachToolbox(db);
+      final result = await toolbox.run('get_calendar', {'days': 7});
+      expect(result, contains('"enabled":true'));
+      expect(result, contains('Встреча с врачом'));
+
+      await db.calendar.clear();
+      expect(await db.calendar.count(), 0);
+    },
+  );
 
   test('дневной контекст чата не берёт вчерашние сообщения', () async {
     await db.chat.insert(

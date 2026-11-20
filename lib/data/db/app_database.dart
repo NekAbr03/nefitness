@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'daos/chat_dao.dart';
 import 'daos/coach_memory_dao.dart';
+import 'daos/calendar_dao.dart';
 import 'daos/food_entry_dao.dart';
 import 'daos/health_dao.dart';
 import 'daos/measurement_dao.dart';
@@ -29,7 +30,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const int schemaVersion = 9;
+  static const int schemaVersion = 10;
   static const String fileName = 'recomp.db';
 
   /// Миграции по номеру целевой версии. Шаг применяется ровно один раз при
@@ -46,6 +47,7 @@ class AppDatabase {
         7: upgradeToV7,
         8: upgradeToV8,
         9: upgradeToV9,
+        10: upgradeToV10,
       };
 
   late final ProfileDao profile = ProfileDao(_db);
@@ -59,6 +61,7 @@ class AppDatabase {
   late final ScheduleDao schedule = ScheduleDao(_db);
   late final ChatDao chat = ChatDao(_db);
   late final CoachMemoryDao memories = CoachMemoryDao(_db);
+  late final CalendarDao calendar = CalendarDao(_db);
 
   String get path => _db.path;
 
@@ -171,6 +174,7 @@ class AppDatabase {
     final healthDayCount = await _count(Tables.healthDays);
     final workoutCount = await _count(Tables.workoutSessions);
     final memoryCount = await _count(Tables.coachMemory);
+    final calendarEventCount = await _count(Tables.calendarEvents);
 
     var sizeBytes = 0;
     final file = File(_db.path);
@@ -188,6 +192,7 @@ class AppDatabase {
       healthDayCount: healthDayCount,
       workoutCount: workoutCount,
       memoryCount: memoryCount,
+      calendarEventCount: calendarEventCount,
     );
   }
 

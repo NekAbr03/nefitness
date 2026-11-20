@@ -11,6 +11,7 @@ import 'chat_providers.dart';
 import 'settings_providers.dart';
 import 'dashboard_providers.dart';
 import 'memory_providers.dart';
+import 'calendar_providers.dart';
 import 'workout_providers.dart';
 
 /// Применение действий, которые предложил тренер в чате.
@@ -45,6 +46,8 @@ class CoachActions {
         return _updateProfile(action);
       case 'save_memory':
         return _saveMemory(action);
+      case 'add_calendar_event':
+        return _addCalendarEvent(action);
       default:
         throw StateError('Неизвестное действие: ${action.type}');
     }
@@ -260,5 +263,47 @@ class CoachActions {
     _ref.invalidate(coachMemoryProvider);
     _ref.invalidate(databaseStatsProvider);
     return 'Запомнено: ${memory.title}';
+  }
+
+  Future<String> _addCalendarEvent(CoachAction action) async {
+    final rawDate = action.data['date']?.toString().trim();
+    final date = DateTime.tryParse(
+      rawDate == null || rawDate.isEmpty ? todayKey() : rawDate,
+    );
+    if (date == null) {
+      throw StateError('Некорректная дата события');
+    }
+    final rawTime = action.data['start_time']?.toString().trim() ?? '19:00';
+    final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(rawTime);
+    if (match == null) {
+      throw StateError('Время события должно быть в формате ЧЧ:ММ');
+    }
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) {
+      throw StateError('Некорректное время события');
+    }
+    final start = DateTime(date.year, date.month, date.day, hour, minute);
+    if (!start.isAfter(DateTime.now())) {
+      throw StateError('Нельзя создать событие в прошлом');
+    }
+    final duration = _toInt(action.data['duration_minutes']) ?? 45;
+    final title = action.data['title']?.toString().trim();
+    final description = action.data['description']?.toString().trim();
+    final reminder = _toInt(action.data['reminder_minutes']);
+
+    final eventId = await _ref
+        .read(calendarActionsProvider)
+        .addEvent(
+          start: start,
+          durationMinutes: duration,
+          title: title == null || title.isEmpty ? 'Тренировка' : title,
+          description: description == null || description.isEmpty
+              ? null
+              : description,
+          reminderMinutes: reminder,
+        );
+    _ref.invalidate(calendarEventsProvider);
+    return 'Событие добавлено в календарь ($eventId)';
   }
 }

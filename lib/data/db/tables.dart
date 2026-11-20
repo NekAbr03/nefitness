@@ -19,4 +19,5 @@ class Tables {
   static const String workoutDayOverrides = 'workout_day_overrides';
   static const String coachNotes = 'coach_notes';
   static const String coachMemory = 'coach_memory';
+  static const String calendarEvents = 'calendar_events';
 }

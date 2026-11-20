@@ -4,11 +4,17 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'data/db/app_database.dart';
+import 'data/services/training_notification_service.dart';
 import 'providers/app_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ru');
+  try {
+    await TrainingNotifications.instance.initialize();
+  } catch (error) {
+    debugPrint('Уведомления недоступны: $error');
+  }
 
   try {
     final database = await AppDatabase.open();

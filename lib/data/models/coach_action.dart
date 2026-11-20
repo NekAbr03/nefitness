@@ -33,6 +33,9 @@ class CoachAction {
         return 'Скорректировать тренировку на сегодня';
       case 'save_memory':
         return 'Запомнить: ${data['value'] ?? data['key'] ?? ''}';
+      case 'add_calendar_event':
+        return 'В календарь: ${data['title'] ?? 'событие'} '
+            '${data['date'] ?? ''} ${data['start_time'] ?? ''}';
       default:
         return 'Действие: $type';
     }

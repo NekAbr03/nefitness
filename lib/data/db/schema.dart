@@ -480,3 +480,45 @@ Future<void> upgradeToV9(DatabaseExecutor db) async {
   }
   await batch.commit(noResult: true);
 }
+
+/// DDL версии 10: кэш Android-календаря и настройки напоминаний.
+const List<String> kSchemaV10 = <String>[
+  '''
+  CREATE TABLE ${Tables.calendarEvents} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL,
+    calendar_id TEXT NOT NULL,
+    calendar_name TEXT,
+    title TEXT NOT NULL,
+    start_at INTEGER NOT NULL,
+    end_at INTEGER NOT NULL,
+    all_day INTEGER NOT NULL DEFAULT 0,
+    location TEXT,
+    description TEXT,
+    availability TEXT NOT NULL DEFAULT 'busy',
+    synced_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE INDEX idx_calendar_events_start
+    ON ${Tables.calendarEvents} (start_at ASC)
+  ''',
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN calendar_enabled INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN calendar_id TEXT",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN calendar_name TEXT",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN calendar_last_sync_at INTEGER",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN training_reminders_enabled INTEGER NOT NULL DEFAULT 1",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN training_reminder_minutes INTEGER NOT NULL DEFAULT 60",
+];
+
+Future<void> upgradeToV10(DatabaseExecutor db) async {
+  for (final statement in kSchemaV10) {
+    await db.execute(statement);
+  }
+}

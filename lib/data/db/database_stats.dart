@@ -13,6 +13,7 @@ class DatabaseStats {
     required this.healthDayCount,
     required this.workoutCount,
     required this.memoryCount,
+    required this.calendarEventCount,
   });
 
   final String path;
@@ -24,6 +25,7 @@ class DatabaseStats {
   final int healthDayCount;
   final int workoutCount;
   final int memoryCount;
+  final int calendarEventCount;
 
   double get sizeMb => sizeBytes / (1024 * 1024);
 
@@ -39,7 +41,8 @@ class DatabaseStats {
           other.measurementCount == measurementCount &&
           other.healthDayCount == healthDayCount &&
           other.workoutCount == workoutCount &&
-          other.memoryCount == memoryCount;
+          other.memoryCount == memoryCount &&
+          other.calendarEventCount == calendarEventCount;
 
   @override
   int get hashCode => Object.hash(
@@ -52,5 +55,6 @@ class DatabaseStats {
     healthDayCount,
     workoutCount,
     memoryCount,
+    calendarEventCount,
   );
 }

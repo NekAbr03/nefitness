@@ -5,6 +5,7 @@ import '../../core/energy.dart';
 import '../db/app_database.dart';
 import '../models/daily_nutrition_totals.dart';
 import '../models/enums.dart';
+import '../models/calendar_event.dart';
 import '../models/measurement.dart';
 import '../models/user_profile.dart';
 
@@ -30,6 +31,12 @@ class CoachContextBuilder {
     final schedule = await _db.schedule.between(key, shiftDay(key, 7));
     final sessions = await _db.workouts.recentSessions(limit: 3);
     final memory = await _db.memories.digest();
+    final calendarEvents = settings.calendarEnabled
+        ? await _db.calendar.between(
+            DateTime.now(),
+            DateTime.now().add(const Duration(days: 7)),
+          )
+        : const <CalendarEvent>[];
 
     buffer.writeln('Дата: $key');
     buffer.writeln('Долговременная память о пользователе:');
@@ -109,6 +116,25 @@ class CoachContextBuilder {
       );
     }
 
+    if (settings.calendarEnabled) {
+      if (calendarEvents.isEmpty) {
+        buffer.writeln('Календарь: на ближайшие 7 дней событий нет.');
+      } else {
+        buffer.writeln('Календарь (ближайшие 7 дней):');
+        for (var offset = 0; offset < 7; offset++) {
+          final day = shiftDay(key, offset);
+          final events = calendarEvents
+              .where((event) => dayKey(event.startAt) == day)
+              .take(6)
+              .map((event) => '${_eventTime(event)} ${event.title}')
+              .toList(growable: false);
+          if (events.isNotEmpty) {
+            buffer.writeln('  $day: ${events.join('; ')}');
+          }
+        }
+      }
+    }
+
     final bmr = _bmr(profile, measurement);
     if (bmr != null) {
       final expenditure = bmr * (profile?.activityFactor ?? 1.375);
@@ -175,6 +201,11 @@ class CoachContextBuilder {
   String _clock(DateTime value) =>
       '${value.hour.toString().padLeft(2, '0')}:'
       '${value.minute.toString().padLeft(2, '0')}';
+
+  String _eventTime(CalendarEvent event) {
+    if (event.allDay) return 'весь день';
+    return '${_clock(event.startAt)}–${_clock(event.endAt)}';
+  }
 
   double? _bmr(UserProfile? profile, Measurement? measurement) {
     final weight = measurement?.weightKg;

@@ -102,6 +102,22 @@ const List<Map<String, Object?>> coachToolDefinitions = [
   {
     'type': 'function',
     'function': {
+      'name': 'get_calendar',
+      'description':
+          'События Android-календаря на ближайшие дни: время, название, '
+          'место, занятость. Используй, чтобы не ставить тренировку на '
+          'занятое время и учитывать дела пользователя.',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'days': {'type': 'integer', 'minimum': 1, 'maximum': 60},
+        },
+      },
+    },
+  },
+  {
+    'type': 'function',
+    'function': {
       'name': 'search_foods',
       'description': 'Поиск продуктов в локальной библиотеке по названию.',
       'parameters': {
@@ -196,6 +212,7 @@ class CoachToolbox {
         'get_workouts' => await _workouts(arguments),
         'get_week_schedule' => await _weekSchedule(),
         'get_shift_schedule' => await _shiftSchedule(arguments),
+        'get_calendar' => await _calendar(arguments),
         'search_foods' => await _searchFoods(arguments),
         'remember_fact' => await _rememberFact(arguments),
         'forget_fact' => await _forgetFact(arguments),
@@ -386,6 +403,38 @@ class CoachToolbox {
             'kcal_100g': product.per100.kcal.round(),
             'protein_100g': product.per100.proteinG.round(),
             'default_grams': product.defaultGrams,
+          },
+      ],
+    };
+  }
+
+  Future<Map<String, Object?>> _calendar(Map<String, dynamic> args) async {
+    final settings = await _db.settings.getOrCreate();
+    if (!settings.calendarEnabled) {
+      return {
+        'enabled': false,
+        'items': <Object?>[],
+        'hint': 'Пользователь ещё не подключил календарь в настройках.',
+      };
+    }
+    final days = _int(args['days'], 7, 1, 60);
+    final today = todayKey();
+    final from = dayStart(today);
+    final to = dayStart(shiftDay(today, days - 1)).add(const Duration(days: 1));
+    final events = await _db.calendar.between(from, to);
+    return {
+      'enabled': true,
+      'items': [
+        for (final event in events)
+          {
+            'date': dayKey(event.startAt),
+            'start': event.startAt.toIso8601String(),
+            'end': event.endAt.toIso8601String(),
+            'all_day': event.allDay,
+            'title': event.title,
+            'calendar': event.calendarName,
+            'location': event.location,
+            'availability': event.availability,
           },
       ],
     };

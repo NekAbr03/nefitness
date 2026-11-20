@@ -33,5 +33,10 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(null)
                 }
             }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "nefitness/calendar",
+        ).setMethodCallHandler(CalendarBridge(this)::handle)
     }
 }

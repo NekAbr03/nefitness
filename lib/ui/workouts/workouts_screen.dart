@@ -11,6 +11,7 @@ import 'ai_plan_sheet.dart';
 import 'week_schedule_sheet.dart';
 import 'workout_sheets.dart';
 import 'workout_session_screen.dart';
+import 'training_calendar_sheet.dart';
 
 /// Программа тренировок по дням недели: инструкции, правка, запуск сессии.
 class WorkoutsScreen extends ConsumerWidget {
@@ -152,6 +153,24 @@ class WorkoutsScreen extends ConsumerWidget {
                         onToggle: (next) => ref
                             .read(workoutActionsProvider)
                             .setCompleted(value.programDay!, completed: next),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => showTrainingCalendarSheet(
+                            context,
+                            programName:
+                                value.programName ??
+                                programNames[value.programDay] ??
+                                'Тренировка',
+                          ),
+                          icon: const Icon(
+                            Icons.event_available_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Добавить в календарь'),
+                        ),
                       ),
                       const SizedBox(height: 10),
                     ],

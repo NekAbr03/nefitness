@@ -9,6 +9,7 @@ import '../data/services/ai_food_parser.dart';
 import '../data/services/coach_context.dart';
 import '../data/services/coach_tools.dart';
 import 'app_providers.dart';
+import 'calendar_providers.dart';
 import 'dashboard_providers.dart';
 import 'food_providers.dart';
 import 'memory_providers.dart';
@@ -103,6 +104,13 @@ class ChatController extends AsyncNotifier<ChatState> {
         await ref.read(healthSyncProvider.future);
       } catch (_) {
         // Нет Health Connect — контекст соберётся из того, что уже есть.
+      }
+
+      // Календарь обновляем перед ответом, если он подключён.
+      try {
+        await ref.read(calendarSyncProvider.future);
+      } catch (_) {
+        // Календарь опционален: чат продолжает работать без него.
       }
 
       final context = await CoachContextBuilder(database).build();

@@ -20,6 +20,12 @@ class AppSettings {
     this.workEndHour = 22,
     this.workPattern = WorkPattern.shift,
     this.lastHealthSyncAt,
+    this.calendarEnabled = false,
+    this.calendarId,
+    this.calendarName,
+    this.calendarLastSyncAt,
+    this.trainingRemindersEnabled = true,
+    this.trainingReminderMinutes = 60,
     required this.updatedAt,
   });
 
@@ -56,6 +62,17 @@ class AppSettings {
   final WorkPattern workPattern;
 
   final DateTime? lastHealthSyncAt;
+
+  /// Android-календарь: читаем события и пишем тренировки.
+  final bool calendarEnabled;
+  final String? calendarId;
+  final String? calendarName;
+  final DateTime? calendarLastSyncAt;
+
+  /// Локальные уведомления о тренировках и событие в календаре.
+  final bool trainingRemindersEnabled;
+  final int trainingReminderMinutes;
+
   final DateTime updatedAt;
 
   /// Провайдер настроен настолько, что запрос имеет смысл отправлять.
@@ -95,6 +112,12 @@ class AppSettings {
     int? workEndHour,
     WorkPattern? workPattern,
     Object? lastHealthSyncAt = _unset,
+    bool? calendarEnabled,
+    Object? calendarId = _unset,
+    Object? calendarName = _unset,
+    Object? calendarLastSyncAt = _unset,
+    bool? trainingRemindersEnabled,
+    int? trainingReminderMinutes,
     DateTime? updatedAt,
   }) {
     return AppSettings(
@@ -110,6 +133,20 @@ class AppSettings {
       lastHealthSyncAt: identical(lastHealthSyncAt, _unset)
           ? this.lastHealthSyncAt
           : lastHealthSyncAt as DateTime?,
+      calendarEnabled: calendarEnabled ?? this.calendarEnabled,
+      calendarId: identical(calendarId, _unset)
+          ? this.calendarId
+          : calendarId as String?,
+      calendarName: identical(calendarName, _unset)
+          ? this.calendarName
+          : calendarName as String?,
+      calendarLastSyncAt: identical(calendarLastSyncAt, _unset)
+          ? this.calendarLastSyncAt
+          : calendarLastSyncAt as DateTime?,
+      trainingRemindersEnabled:
+          trainingRemindersEnabled ?? this.trainingRemindersEnabled,
+      trainingReminderMinutes:
+          trainingReminderMinutes ?? this.trainingReminderMinutes,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -123,6 +160,12 @@ class AppSettings {
     'theme_preference': themePreference.code,
     'onboarding_done': boolToInt(onboardingDone),
     'last_health_sync_at': dateToMsOrNull(lastHealthSyncAt),
+    'calendar_enabled': boolToInt(calendarEnabled),
+    'calendar_id': calendarId,
+    'calendar_name': calendarName,
+    'calendar_last_sync_at': dateToMsOrNull(calendarLastSyncAt),
+    'training_reminders_enabled': boolToInt(trainingRemindersEnabled),
+    'training_reminder_minutes': trainingReminderMinutes,
     'updated_at': dateToMs(updatedAt),
   };
 
@@ -144,6 +187,17 @@ class AppSettings {
       workEndHour: intOr(map['work_end_hour'], 22),
       workPattern: WorkPattern.fromCode(stringOrNull(map['work_pattern'])),
       lastHealthSyncAt: dateOrNull(map['last_health_sync_at']),
+      calendarEnabled: boolFrom(map['calendar_enabled']),
+      calendarId: stringOrNull(map['calendar_id']),
+      calendarName: stringOrNull(map['calendar_name']),
+      calendarLastSyncAt: dateOrNull(map['calendar_last_sync_at']),
+      trainingRemindersEnabled: map['training_reminders_enabled'] == null
+          ? true
+          : boolFrom(map['training_reminders_enabled']),
+      trainingReminderMinutes: intOr(
+        map['training_reminder_minutes'],
+        60,
+      ).clamp(0, 240).toInt(),
       updatedAt: dateOrNull(map['updated_at']) ?? DateTime.now(),
     );
   }
@@ -164,6 +218,12 @@ class AppSettings {
           other.workEndHour == workEndHour &&
           other.workPattern == workPattern &&
           other.lastHealthSyncAt == lastHealthSyncAt &&
+          other.calendarEnabled == calendarEnabled &&
+          other.calendarId == calendarId &&
+          other.calendarName == calendarName &&
+          other.calendarLastSyncAt == calendarLastSyncAt &&
+          other.trainingRemindersEnabled == trainingRemindersEnabled &&
+          other.trainingReminderMinutes == trainingReminderMinutes &&
           other.updatedAt == updatedAt;
 
   @override
@@ -175,6 +235,12 @@ class AppSettings {
     themePreference,
     onboardingDone,
     lastHealthSyncAt,
+    calendarEnabled,
+    calendarId,
+    calendarName,
+    calendarLastSyncAt,
+    trainingRemindersEnabled,
+    trainingReminderMinutes,
     updatedAt,
   );
 }

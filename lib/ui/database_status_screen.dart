@@ -121,6 +121,12 @@ class _StatsBody extends StatelessWidget {
                   label: 'Факты в памяти тренера',
                   value: stats.memoryCount,
                 ),
+                const Divider(height: 1),
+                _CountRow(
+                  icon: Icons.event_outlined,
+                  label: 'События календаря в кэше',
+                  value: stats.calendarEventCount,
+                ),
               ],
             ),
           ),

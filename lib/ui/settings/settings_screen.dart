@@ -25,6 +25,7 @@ import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../coach/coach_memory_screen.dart';
 import '../schedule/schedule_import_sheet.dart';
+import 'calendar_settings_screen.dart';
 import 'model_picker_sheet.dart';
 import 'provider_picker_sheet.dart';
 
@@ -961,6 +962,52 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   label: const Text('Очистить всю память'),
                 ),
               ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Календарь',
+          subtitle:
+              'Тренер видит встречи и смены, ставит тренировки в свободное '
+              'время и может добавлять событие с напоминанием.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    widget.settings.calendarEnabled
+                        ? Icons.event_available
+                        : Icons.event_busy_outlined,
+                    size: 20,
+                    color: widget.settings.calendarEnabled
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.settings.calendarEnabled
+                          ? 'Подключён: ${widget.settings.calendarName ?? 'календарь'}'
+                          : 'Календарь не подключён',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CalendarSettingsScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                label: const Text('Настроить календарь'),
+              ),
             ],
           ),
         ),
