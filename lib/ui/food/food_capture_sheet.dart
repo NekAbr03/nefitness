@@ -443,6 +443,8 @@ class _FoodCaptureSheetState extends ConsumerState<FoodCaptureSheet> {
                 height: 160,
                 width: double.infinity,
                 fit: BoxFit.cover,
+                cacheWidth: 900,
+                cacheHeight: 320,
               ),
             ),
             Positioned(

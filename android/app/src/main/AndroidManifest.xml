@@ -69,6 +69,11 @@
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
+
+            <!-- Долгое нажатие на иконку: еда, тренировка, совет. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Требуется Health Connect для показа политики конфиденциальности. -->

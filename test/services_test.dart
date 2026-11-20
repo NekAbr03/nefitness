@@ -353,6 +353,40 @@ void main() {
       expect(messages.last['content'], 'Что делать сегодня?');
     });
 
+    test('потоковый ответ отдаёт reply по мере генерации', () async {
+      String chunk(String text) =>
+          'data: ${jsonEncode({
+            'choices': [
+              {
+                'delta': {'content': text},
+              },
+            ],
+          })}\n\n';
+
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['stream'], isTrue);
+        return http.Response(
+          '${chunk('{"reply":"Прив')}${chunk('ет!"}')}data: [DONE]\n\n',
+          200,
+          headers: {'content-type': 'text/event-stream; charset=utf-8'},
+        );
+      });
+
+      final seen = <String>[];
+      final answer = await AiFoodParser(client: client).chat(
+        settings: settings,
+        apiKey: 'secret',
+        context: 'контекст',
+        history: const [],
+        onPartialReply: seen.add,
+      );
+
+      expect(answer.text, 'Привет!');
+      expect(seen, isNotEmpty);
+      expect(seen.last, 'Привет!');
+    });
+
     test(
       'повторяет запрос без response_format, если провайдер его не знает',
       () async {

@@ -569,3 +569,14 @@ Future<void> upgradeToV13(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 14: путь к фото, прикреплённому к сообщению чата.
+const List<String> kSchemaV14 = <String>[
+  "ALTER TABLE ${Tables.chatMessages} ADD COLUMN image_path TEXT",
+];
+
+Future<void> upgradeToV14(DatabaseExecutor db) async {
+  for (final statement in kSchemaV14) {
+    await db.execute(statement);
+  }
+}

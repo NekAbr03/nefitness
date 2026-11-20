@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_food"
+        android:shortcutId="add_food"
+        android:shortcutLongLabel="@string/shortcut_add_food_long"
+        android:shortcutShortLabel="@string/shortcut_add_food_short">
+        <intent
+            android:action="com.nekabr.recomp.ADD_FOOD"
+            android:targetClass="com.nekabr.recomp.MainActivity"
+            android:targetPackage="com.nekabr.recomp" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_workout"
+        android:shortcutId="start_workout"
+        android:shortcutLongLabel="@string/shortcut_start_workout_long"
+        android:shortcutShortLabel="@string/shortcut_start_workout_short">
+        <intent
+            android:action="com.nekabr.recomp.START_WORKOUT"
+            android:targetClass="com.nekabr.recomp.MainActivity"
+            android:targetPackage="com.nekabr.recomp" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_advice"
+        android:shortcutId="coach_advice"
+        android:shortcutLongLabel="@string/shortcut_coach_advice_long"
+        android:shortcutShortLabel="@string/shortcut_coach_advice_short">
+        <intent
+            android:action="com.nekabr.recomp.COACH_ADVICE"
+            android:targetClass="com.nekabr.recomp.MainActivity"
+            android:targetPackage="com.nekabr.recomp" />
+    </shortcut>
+</shortcuts>

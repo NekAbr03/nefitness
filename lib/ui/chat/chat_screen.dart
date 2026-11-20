@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,10 +13,8 @@ import '../../data/models/coach_action.dart';
 import '../../core/day_key.dart';
 import '../../providers/chat_providers.dart';
 import '../../providers/coach_action_providers.dart';
-import '../../providers/memory_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/shell_providers.dart';
-import '../coach/coach_memory_screen.dart';
 import '../common/format.dart';
 
 /// Чат с ИИ-тренером. История и контекст остаются на устройстве.
@@ -45,11 +44,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
+      final target = _scroll.position.maxScrollExtent;
+      if (!animate) {
+        _scroll.jumpTo(target);
+        return;
+      }
       _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
+        target,
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
       );
@@ -166,8 +170,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chat = ref.watch(chatControllerProvider);
     final apiKey = ref.watch(apiKeyControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
-    final memoryCount =
-        ref.watch(coachMemoryProvider).asData?.value.length ?? 0;
     final theme = Theme.of(context);
 
     final key = apiKey.asData?.value;
@@ -180,8 +182,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final previousLength = previous?.asData?.value.messages.length ?? 0;
       final nextState = next.asData?.value;
       final nextLength = nextState?.messages.length ?? 0;
-      if (nextLength != previousLength || (nextState?.sending ?? false)) {
-        _scrollToBottom();
+      final wasSending = previous?.asData?.value.sending ?? false;
+      final streamingChanged =
+          nextState?.streamingText != previous?.asData?.value.streamingText;
+      if (nextLength != previousLength ||
+          (nextState?.sending ?? false) != wasSending ||
+          streamingChanged) {
+        _scrollToBottom(animate: !streamingChanged);
       }
     });
 
@@ -199,21 +206,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(
         title: const Text('Тренер'),
         actions: [
-          IconButton(
-            tooltip: memoryCount == 0
-                ? 'Память тренера'
-                : 'Память тренера: $memoryCount факт(ов)',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const CoachMemoryScreen(),
-              ),
-            ),
-            icon: Badge(
-              isLabelVisible: memoryCount > 0,
-              label: Text('$memoryCount'),
-              child: const Icon(Icons.psychology_alt_outlined),
-            ),
-          ),
           IconButton(
             tooltip: 'Очистить контекст',
             onPressed: messages.isEmpty ? null : _clear,
@@ -242,17 +234,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     if (value.messages.any(
                       (message) => dayKey(message.createdAt) != todayKey(),
                     ))
-                      _ContextResetBanner(
-                        onOpenMemory: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CoachMemoryScreen(),
-                          ),
-                        ),
-                      ),
+                      const _ContextResetBanner(),
                     for (final message in value.messages)
                       _Bubble(message: message),
                   ],
-                  if (value.sending) const _TypingBubble(),
+                  if (value.streamingText != null &&
+                      value.streamingText!.isNotEmpty)
+                    _StreamingBubble(text: value.streamingText!),
+                  if (value.sending &&
+                      (value.streamingText == null ||
+                          value.streamingText!.isEmpty))
+                    const _TypingBubble(),
                   if (value.error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -303,6 +295,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             width: 64,
                             height: 64,
                             fit: BoxFit.cover,
+                            cacheWidth: 128,
+                            cacheHeight: 128,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -413,20 +407,47 @@ class _Bubble extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isUser)
-              SelectableText(
-                message.content,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                  height: 1.35,
+            if (message.imagePath != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  File(message.imagePath!),
+                  width: 220,
+                  height: 160,
+                  fit: BoxFit.cover,
+                  cacheWidth: 440,
+                  cacheHeight: 320,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    width: 220,
+                    height: 80,
+                    alignment: Alignment.center,
+                    color: scheme.surfaceContainerHighest,
+                    child: Text(
+                      'Фото недоступно',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ),
-              )
-            else
-              MarkdownBody(
-                data: message.content,
-                selectable: true,
-                styleSheet: _markdownStyle(theme, scheme.onSurface),
               ),
+              const SizedBox(height: 8),
+            ],
+            if (!isUser || message.content.trim() != 'Фото')
+              if (isUser)
+                SelectableText(
+                  message.content,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    height: 1.35,
+                  ),
+                )
+              else
+                MarkdownBody(
+                  data: message.content,
+                  selectable: true,
+                  styleSheet: _markdownStyle(theme, scheme.onSurface),
+                ),
             if (!isUser && message.actions.isNotEmpty) ...[
               const SizedBox(height: 8),
               for (final action in message.actions)
@@ -547,9 +568,7 @@ class _ActionTileState extends State<_ActionTile> {
 }
 
 class _ContextResetBanner extends StatelessWidget {
-  const _ContextResetBanner({required this.onOpenMemory});
-
-  final VoidCallback onOpenMemory;
+  const _ContextResetBanner();
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +576,7 @@ class _ContextResetBanner extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
@@ -574,22 +593,77 @@ class _ContextResetBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'Прошлые дни остались в истории на телефоне. В запрос уходят '
-              'только сегодняшний диалог и память тренера.',
+              'только сегодняшний диалог и память тренера; посмотреть и '
+              'поправить её можно в настройках.',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 height: 1.35,
               ),
             ),
           ),
-          TextButton(
-            onPressed: onOpenMemory,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 32),
-            ),
-            child: const Text('Память'),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class _StreamingBubble extends StatelessWidget {
+  const _StreamingBubble({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.85,
+        ),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomLeft: Radius.circular(4),
+            bottomRight: Radius.circular(18),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MarkdownBody(
+              data: text,
+              selectable: true,
+              styleSheet: _markdownStyle(theme, scheme.onSurface),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.6,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'печатает…',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -659,9 +733,10 @@ class _IntroCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Перед ответом приложение подкладывает в промпт вес и состав тела, '
-              'сон за 3 дня, график смен, КБЖУ и средний дефицит за неделю, '
-              'последние тренировки и память. Всё это остаётся на телефоне — '
-              'в сеть уходит только сам запрос к выбранному провайдеру.',
+              'сон за 3 дня, график смен, дневник еды и напитков за сегодня, '
+              'КБЖУ и средний дефицит за неделю, последние тренировки, '
+              'календарь и память. Если приложить фото, оно уходит выбранной '
+              'мультимодальной модели. Всё остальное остаётся на телефоне.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

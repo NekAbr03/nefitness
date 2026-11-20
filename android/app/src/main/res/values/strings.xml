@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Калории, шаги, вода и тренировка на сегодня</string>
+    <string name="shortcut_add_food_short">Добавить еду</string>
+    <string name="shortcut_add_food_long">Записать приём пищи</string>
+    <string name="shortcut_start_workout_short">Тренировка</string>
+    <string name="shortcut_start_workout_long">Начать тренировку</string>
+    <string name="shortcut_coach_advice_short">Совет</string>
+    <string name="shortcut_coach_advice_long">Спросить совет у тренера</string>
 </resources>

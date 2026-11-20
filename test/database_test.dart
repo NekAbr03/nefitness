@@ -523,6 +523,20 @@ void main() {
     expect(updated.single.actionsApplied, isTrue);
   });
 
+  test('сообщение чата хранит путь к прикреплённому фото', () async {
+    await db.chat.insert(
+      ChatMessage(
+        role: ChatRole.user,
+        content: 'Фото',
+        imagePath: '/data/user/0/com.nekabr.recomp/files/chat_images/1.jpg',
+        createdAt: DateTime(2026, 11, 20, 8),
+      ),
+    );
+
+    final stored = await db.chat.recent();
+    expect(stored.single.imagePath, contains('chat_images/1.jpg'));
+  });
+
   test('память тренера перезаписывается по ключу и очищается', () async {
     final first = await db.memories.save(
       key: 'Колено',

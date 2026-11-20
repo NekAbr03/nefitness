@@ -17,6 +17,7 @@ class ChatMessage {
     required this.createdAt,
     this.actions = const [],
     this.actionsApplied = false,
+    this.imagePath,
   });
 
   final int? id;
@@ -24,9 +25,14 @@ class ChatMessage {
   final String content;
   final DateTime createdAt;
 
+  /// Путь к локальному фото, прикреплённому к сообщению.
+  final String? imagePath;
+
   /// Предложенные тренером действия (вес, расписание, программа).
   final List<CoachAction> actions;
   final bool actionsApplied;
+
+  static const Object _unset = Object();
 
   bool get isUser => role == ChatRole.user;
 
@@ -37,6 +43,7 @@ class ChatMessage {
     DateTime? createdAt,
     List<CoachAction>? actions,
     bool? actionsApplied,
+    Object? imagePath = _unset,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -45,6 +52,9 @@ class ChatMessage {
       createdAt: createdAt ?? this.createdAt,
       actions: actions ?? this.actions,
       actionsApplied: actionsApplied ?? this.actionsApplied,
+      imagePath: identical(imagePath, _unset)
+          ? this.imagePath
+          : imagePath as String?,
     );
   }
 
@@ -54,6 +64,7 @@ class ChatMessage {
     'content': content,
     'actions_json': CoachAction.encodeList(actions),
     'actions_applied': actionsApplied ? 1 : 0,
+    'image_path': imagePath,
     'created_at': dateToMs(createdAt),
   };
 
@@ -65,6 +76,7 @@ class ChatMessage {
       createdAt: dateFrom(map['created_at']),
       actions: CoachAction.decodeList(stringOrNull(map['actions_json'])),
       actionsApplied: boolFrom(map['actions_applied']),
+      imagePath: stringOrNull(map['image_path']),
     );
   }
 
@@ -77,6 +89,7 @@ class ChatMessage {
           other.content == content &&
           other.createdAt == createdAt &&
           other.actionsApplied == actionsApplied &&
+          other.imagePath == imagePath &&
           listEquals(other.actions, actions);
 
   @override
@@ -86,6 +99,7 @@ class ChatMessage {
     content,
     createdAt,
     actionsApplied,
+    imagePath,
     Object.hashAll(actions),
   );
 }

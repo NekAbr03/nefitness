@@ -5,13 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/day_key.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/chat_providers.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/shell_providers.dart';
+import '../../providers/shortcut_providers.dart';
 import '../../providers/widget_providers.dart';
+import '../../providers/workout_providers.dart';
 import '../chat/chat_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../food/food_capture_sheet.dart';
 import '../progress/progress_screen.dart';
 import '../settings/settings_screen.dart';
+import '../workouts/workout_session_screen.dart';
 import '../workouts/workouts_screen.dart';
 import 'nav_tokens.dart';
 
@@ -29,10 +34,23 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
+  static const String _advicePrompt = 'Что посоветуешь сейчас делать?';
+
+  StreamSubscription<String>? _shortcutSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+
+    final shortcuts = ref.read(shortcutServiceProvider);
+    _shortcutSub = shortcuts.actions.listen((action) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_handleShortcut(action));
+      });
+    });
+    unawaited(shortcuts.init());
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await ref.read(dashboardProvider.future);
@@ -45,6 +63,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   void dispose() {
+    unawaited(_shortcutSub?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -69,6 +88,56 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Future<void> _updateWidget() async {
     if (!mounted) return;
     await ref.read(widgetServiceProvider).update();
+  }
+
+  Future<void> _handleShortcut(String action) async {
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    switch (action) {
+      case 'add_food':
+        ref.read(selectedTabProvider.notifier).select(0);
+        await showFoodCaptureSheet(context, day: todayKey());
+        break;
+      case 'start_workout':
+        await _startTodayWorkout();
+        break;
+      case 'coach_advice':
+        ref.read(selectedTabProvider.notifier).select(3);
+        await ref.read(chatControllerProvider.notifier).send(_advicePrompt);
+        break;
+    }
+  }
+
+  Future<void> _startTodayWorkout() async {
+    ref.read(selectedWeekdayProvider.notifier).today();
+    final selected = await ref.read(selectedWorkoutProvider.future);
+    if (!mounted) return;
+
+    final programDay = selected.programDay;
+    if (programDay == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Сегодня отдых')));
+      return;
+    }
+    if (selected.entries.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('В программе пока нет упражнений')),
+      );
+      return;
+    }
+
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => WorkoutSessionScreen(
+          programDay: programDay,
+          programName: selected.programName,
+          entries: selected.entries,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    ref.invalidate(todayWorkoutStateProvider);
   }
 
   @override

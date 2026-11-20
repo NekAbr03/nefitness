@@ -28,6 +28,9 @@ class NeFitnessWidgetProvider : HomeWidgetProvider() {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val foodIntent = shortcutIntent(context, "com.nekabr.recomp.ADD_FOOD", 101)
+        val workoutIntent = shortcutIntent(context, "com.nekabr.recomp.START_WORKOUT", 102)
+        val adviceIntent = shortcutIntent(context, "com.nekabr.recomp.COACH_ADVICE", 103)
 
         appWidgetIds.forEach { appWidgetId ->
             val views = RemoteViews(context.packageName, R.layout.nefitness_widget)
@@ -50,7 +53,24 @@ class NeFitnessWidgetProvider : HomeWidgetProvider() {
                 widgetData.getString("nefitness_workout", "Тренировка: —"),
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_action_food, foodIntent)
+            views.setOnClickPendingIntent(R.id.widget_action_workout, workoutIntent)
+            views.setOnClickPendingIntent(R.id.widget_action_advice, adviceIntent)
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
+    }
+
+    private fun shortcutIntent(
+        context: Context,
+        action: String,
+        requestCode: Int,
+    ): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).setAction(action)
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }

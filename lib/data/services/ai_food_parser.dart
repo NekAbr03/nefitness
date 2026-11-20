@@ -319,6 +319,13 @@ class AiFoodParser {
       throw AiParserException('Провайдер вернул неожиданный ответ.');
     }
 
+    return _parseChatReply(decoded, payload);
+  }
+
+  _ChatReply _parseChatReply(
+    Map<String, dynamic> decoded,
+    Map<String, dynamic> payload,
+  ) {
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) {
       throw AiParserException('В ответе нет choices.');
@@ -370,6 +377,262 @@ class AiFoodParser {
       model: servedModel ?? payload['model']?.toString() ?? 'модель',
       toolCalls: toolCalls,
     );
+  }
+
+  /// Потоковый запрос: читает SSE и отдаёт куски текста по мере генерации.
+  ///
+  /// Если провайдер не поддерживает stream, откатывается к обычному ответу
+  /// и один раз отдаёт весь текст целиком.
+  Future<_ChatReply> _postChatStream({
+    required AppSettings settings,
+    required String apiKey,
+    required Map<String, dynamic> payload,
+    required void Function(String delta) onDelta,
+  }) async {
+    if (!settings.isProviderConfigured) {
+      throw AiParserException('Заполните Base URL и Model ID в настройках.');
+    }
+    if (apiKey.trim().isEmpty) {
+      throw AiParserException('Не указан API-ключ.');
+    }
+
+    final streamPayload = Map<String, dynamic>.of(payload)..['stream'] = true;
+    final rawModel = streamPayload['model']?.toString();
+    if (rawModel != null) {
+      streamPayload['model'] = _cleanModel(rawModel);
+    }
+
+    http.StreamedResponse response;
+    try {
+      final request = http.Request('POST', settings.chatCompletionsUri)
+        ..headers.addAll({
+          'Authorization': 'Bearer ${apiKey.trim()}',
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+          'X-Title': 'neFitness',
+        })
+        ..body = jsonEncode(streamPayload);
+      response = await _client.send(request).timeout(_timeout);
+    } catch (_) {
+      return _streamFallback(settings, apiKey, payload, onDelta);
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final body = await response.stream.bytesToString();
+      final lower = body.toLowerCase();
+      final mentionsTools =
+          lower.contains('tool') || lower.contains('function');
+      if ((response.statusCode == 400 ||
+              response.statusCode == 404 ||
+              response.statusCode == 422) &&
+          !mentionsTools) {
+        return _streamFallback(settings, apiKey, payload, onDelta);
+      }
+      throw AiParserException(
+        _errorMessage(body, response.statusCode),
+        statusCode: response.statusCode,
+        visionLikelyUnsupported:
+            _payloadHasImage(streamPayload) &&
+            _looksLikeVisionRejection(body, response.statusCode),
+      );
+    }
+
+    // Прокси или провайдер мог ответить обычным JSON вместо SSE.
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
+    if (!contentType.contains('text/event-stream')) {
+      final body = await response.stream.bytesToString();
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        throw AiParserException('Провайдер вернул неожиданный ответ.');
+      }
+      final reply = _parseChatReply(decoded, payload);
+      if (reply.content.isNotEmpty) onDelta(reply.content);
+      return reply;
+    }
+
+    final content = StringBuffer();
+    final reasoning = StringBuffer();
+    final calls = <int, _StreamingCall>{};
+    String? finishReason;
+    String? servedModel;
+
+    try {
+      await for (final line
+          in response.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty || trimmed.startsWith(':')) continue;
+        if (!trimmed.startsWith('data:')) continue;
+        final data = trimmed.substring(5).trim();
+        if (data.isEmpty) continue;
+        if (data == '[DONE]') break;
+
+        final decoded = jsonDecode(data);
+        if (decoded is! Map) continue;
+        if (decoded['error'] != null) {
+          throw AiParserException(_errorMessage(data, 200));
+        }
+
+        servedModel ??= decoded['model']?.toString();
+        final choices = decoded['choices'];
+        if (choices is! List || choices.isEmpty) continue;
+        final choice = choices.first;
+        if (choice is! Map) continue;
+
+        finishReason = choice['finish_reason']?.toString() ?? finishReason;
+        final delta = choice['delta'];
+        if (delta is! Map) continue;
+
+        final text = _contentToText({'content': delta['content']});
+        if (text.isNotEmpty) {
+          content.write(text);
+          onDelta(text);
+        }
+        final reasoningText = _contentToText({
+          'content': delta['reasoning_content'] ?? delta['reasoning'],
+        });
+        if (reasoningText.isNotEmpty) reasoning.write(reasoningText);
+
+        final rawCalls = delta['tool_calls'];
+        if (rawCalls is List) {
+          for (final raw in rawCalls) {
+            if (raw is! Map) continue;
+            final index = (raw['index'] as num?)?.toInt() ?? calls.length;
+            final call = calls.putIfAbsent(index, _StreamingCall.new);
+            final id = raw['id']?.toString();
+            if (id != null && id.isNotEmpty) call.id = id;
+            final function = raw['function'];
+            if (function is Map) {
+              final name = function['name']?.toString();
+              if (name != null) call.name.write(name);
+              final arguments = function['arguments']?.toString();
+              if (arguments != null) call.arguments.write(arguments);
+            }
+          }
+        }
+      }
+    } on FormatException {
+      // Битая SSE-строка: оставляем всё, что успели накопить.
+    }
+
+    final text = content.toString().trim().isEmpty
+        ? reasoning.toString().trim()
+        : content.toString().trim();
+    final sortedCalls = calls.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final toolCalls = <_ToolCall>[];
+    for (final entry in sortedCalls) {
+      final call = entry.value;
+      final name = call.name.toString();
+      if (name.isEmpty) continue;
+      final arguments = call.arguments.toString();
+      toolCalls.add(
+        _ToolCall(
+          id: call.id ?? 'call_${entry.key}',
+          name: name,
+          argumentsJson: arguments.isEmpty ? '{}' : arguments,
+        ),
+      );
+    }
+
+    return _ChatReply(
+      content: text,
+      model: servedModel ?? streamPayload['model']?.toString() ?? 'модель',
+      finishReason: finishReason,
+      toolCalls: toolCalls,
+    );
+  }
+
+  Future<_ChatReply> _streamFallback(
+    AppSettings settings,
+    String apiKey,
+    Map<String, dynamic> payload,
+    void Function(String delta) onDelta,
+  ) async {
+    final reply = await _postChat(
+      settings: settings,
+      apiKey: apiKey,
+      payload: Map<String, dynamic>.of(payload),
+    );
+    if (reply.content.isNotEmpty) onDelta(reply.content);
+    return reply;
+  }
+
+  /// Достаёт текст поля `reply` из ещё недописанного JSON.
+  ///
+  /// Модель отвечает JSON-объектом; показывать пользователю сырые `{"reply":`
+  /// нельзя. Если ответ пришёл обычным markdown, возвращаем его как есть.
+  String? _partialCoachReply(String raw) {
+    final trimmed = raw.trimLeft();
+    if (trimmed.isEmpty) return null;
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('```')) {
+      return raw;
+    }
+
+    final key = raw.indexOf('"reply"');
+    if (key < 0) return null;
+    final colon = raw.indexOf(':', key + 7);
+    if (colon < 0) return null;
+
+    var index = colon + 1;
+    while (index < raw.length && raw[index].trim().isEmpty) {
+      index++;
+    }
+    if (index >= raw.length || raw[index] != '"') return null;
+    index++;
+
+    final buffer = StringBuffer();
+    while (index < raw.length) {
+      final char = raw[index];
+      if (char == '"') return buffer.toString();
+      if (char != '\\') {
+        buffer.write(char);
+        index++;
+        continue;
+      }
+      if (index + 1 >= raw.length) return buffer.toString();
+      final escape = raw[index + 1];
+      switch (escape) {
+        case '"':
+          buffer.write('"');
+          index += 2;
+        case '\\':
+          buffer.write('\\');
+          index += 2;
+        case '/':
+          buffer.write('/');
+          index += 2;
+        case 'b':
+          buffer.write('\b');
+          index += 2;
+        case 'f':
+          buffer.write('\f');
+          index += 2;
+        case 'n':
+          buffer.write('\n');
+          index += 2;
+        case 'r':
+          buffer.write('\r');
+          index += 2;
+        case 't':
+          buffer.write('\t');
+          index += 2;
+        case 'u':
+          if (index + 5 >= raw.length) return buffer.toString();
+          final code = int.tryParse(
+            raw.substring(index + 2, index + 6),
+            radix: 16,
+          );
+          if (code == null) return buffer.toString();
+          buffer.writeCharCode(code);
+          index += 6;
+        default:
+          buffer.write(escape);
+          index += 2;
+      }
+    }
+    return buffer.toString();
   }
 
   String _contentToText(Object? message) {
@@ -727,9 +990,15 @@ $programDay из 4–6 упражнений.
     )
     executeTool,
     Uint8List? imageBytes,
+    void Function(String text)? onPartialReply,
   }) async {
     if (settings.textModelId.trim().isEmpty) {
       throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+    if (imageBytes != null && settings.visionModelId.trim().isEmpty) {
+      throw AiParserException(
+        'Для фото выберите мультимодальную модель в настройках.',
+      );
     }
 
     final model = imageBytes == null
@@ -764,8 +1033,9 @@ $programDay из 4–6 упражнений.
 
     for (var round = 0; round < 3; round++) {
       final _ChatReply reply;
+      final rawBuffer = StringBuffer();
       try {
-        reply = await _postChat(
+        reply = await _postChatStream(
           settings: settings,
           apiKey: apiKey,
           payload: {
@@ -775,6 +1045,11 @@ $programDay из 4–6 упражнений.
             'tools': coachToolDefinitions,
             'tool_choice': 'auto',
             'messages': messages,
+          },
+          onDelta: (delta) {
+            rawBuffer.write(delta);
+            final preview = _partialCoachReply(rawBuffer.toString());
+            if (preview != null) onPartialReply?.call(preview);
           },
         );
       } on AiParserException catch (error) {
@@ -791,6 +1066,7 @@ $programDay из 4–6 упражнений.
             context: context,
             history: history,
             imageBytes: imageBytes,
+            onPartialReply: onPartialReply,
           );
         }
         rethrow;
@@ -840,9 +1116,15 @@ $programDay из 4–6 упражнений.
     required String context,
     required List<ChatMessage> history,
     Uint8List? imageBytes,
+    void Function(String text)? onPartialReply,
   }) async {
     if (settings.textModelId.trim().isEmpty) {
       throw AiParserException('Укажите Model ID для текста в настройках.');
+    }
+    if (imageBytes != null && settings.visionModelId.trim().isEmpty) {
+      throw AiParserException(
+        'Для фото выберите мультимодальную модель в настройках.',
+      );
     }
 
     final model = imageBytes == null
@@ -875,7 +1157,8 @@ $programDay из 4–6 упражнений.
       }
     }
 
-    final reply = await _postChat(
+    final rawBuffer = StringBuffer();
+    final reply = await _postChatStream(
       settings: settings,
       apiKey: apiKey,
       payload: {
@@ -883,6 +1166,11 @@ $programDay из 4–6 упражнений.
         'temperature': 0.5,
         'max_tokens': 1400,
         'messages': messages,
+      },
+      onDelta: (delta) {
+        rawBuffer.write(delta);
+        final preview = _partialCoachReply(rawBuffer.toString());
+        if (preview != null) onPartialReply?.call(preview);
       },
     );
 
@@ -945,6 +1233,14 @@ $programDay из 4–6 упражнений.
 8. Запасной способ запомнить факт, если инструменты недоступны:
 {"type":"save_memory","key":"knee","category":"health",
  "value":"Беречь колено: без прыжков и глубоких приседаний."}
+
+КОНТЕКСТ И ФОТО:
+- В контексте ниже есть дневник еды и напитков за сегодня, вода, замеры,
+  сон, тренировки, календарь и память. Используй эти данные и не спрашивай
+  то, что уже известно.
+- Если к сообщению приложено фото, оно передано тебе как изображение.
+  Не утверждай, что не видишь фото или у тебя нет доступа к камере.
+  Опиши, что на нём, и используй это в ответе.
 
 ПАМЯТЬ:
 - В контексте ниже есть долговременная память. История прошлых дней не
@@ -1347,6 +1643,12 @@ $context
 }
 
 /// Разобранный ответ `/chat/completions` с диагностикой для пустых ответов.
+class _StreamingCall {
+  String? id;
+  final StringBuffer name = StringBuffer();
+  final StringBuffer arguments = StringBuffer();
+}
+
 class _ChatReply {
   const _ChatReply({
     required this.content,

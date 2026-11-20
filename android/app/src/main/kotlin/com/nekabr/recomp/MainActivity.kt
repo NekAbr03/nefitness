@@ -1,5 +1,6 @@
 package com.nekabr.recomp
 
+import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -15,6 +16,10 @@ import io.flutter.plugin.common.MethodChannel
  * seed-цвета.
  */
 class MainActivity : FlutterFragmentActivity() {
+    private var shortcutChannel: MethodChannel? = null
+    private var shortcutsReady = false
+    private var pendingShortcut: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -54,6 +59,54 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "nefitness/saf",
         ).setMethodCallHandler(SafBridge(this)::handle)
+
+        val shortcuts = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "nefitness/shortcuts",
+        )
+        shortcutChannel = shortcuts
+        shortcuts.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ready" -> {
+                    shortcutsReady = true
+                    result.success(null)
+                }
+                "consume" -> {
+                    val action = pendingShortcut
+                    pendingShortcut = null
+                    result.success(action)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        handleShortcut(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShortcut(intent)
+    }
+
+    /**
+     * Ярлыки и кнопки виджета приходят как action интента. На холодном старте
+     * держим действие до `ready` от Flutter, на тёплом — сразу отдаём в канал.
+     */
+    private fun handleShortcut(intent: Intent?) {
+        val action = when (intent?.action) {
+            "com.nekabr.recomp.ADD_FOOD" -> "add_food"
+            "com.nekabr.recomp.START_WORKOUT" -> "start_workout"
+            "com.nekabr.recomp.COACH_ADVICE" -> "coach_advice"
+            else -> null
+        } ?: return
+        // Не обрабатываем один и тот же action повторно при пересоздании activity.
+        intent?.setAction(null)
+        if (shortcutsReady) {
+            shortcutChannel?.invokeMethod("shortcut", action)
+        } else {
+            pendingShortcut = action
+        }
     }
 
     /**

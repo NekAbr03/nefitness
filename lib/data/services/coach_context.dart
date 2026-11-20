@@ -164,6 +164,25 @@ class CoachContextBuilder {
       '(${totals.entryCount} записей).',
     );
 
+    final entries = await _db.entries.forDay(key);
+    if (entries.isNotEmpty) {
+      buffer.writeln('Дневник за сегодня:');
+      for (final entry in entries.take(24)) {
+        final unit = entry.isDrink ? 'мл' : 'г';
+        final drink = entry.isDrink
+            ? ', ${entry.drinkKind?.label.toLowerCase() ?? 'напиток'}'
+            : '';
+        buffer.writeln(
+          '  ${_clock(entry.consumedAt)} ${entry.mealType.label.toLowerCase()}: '
+          '${entry.name} ${entry.grams.round()} $unit, '
+          '${entry.facts.kcal.round()} ккал$drink.',
+        );
+      }
+      if (entries.length > 24) {
+        buffer.writeln('  … и ещё ${entries.length - 24} записей.');
+      }
+    }
+
     final waterMl = await _db.entries.waterMlForDay(key);
     final otherDrinks = <DrinkKind, double>{};
     for (final drink in await _db.entries.drinksForDay(key)) {
