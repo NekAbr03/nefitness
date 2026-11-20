@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="915" viewBox="0 0 412 915">
+  <defs>
+    <path id="ic-today" d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
+    <path id="ic-fitness" d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/>
+    <path id="ic-insights" d="M21 8c-1.45 0-2.26 1.44-1.93 2.51l-3.55 3.56c-.3-.09-.74-.09-1.04 0l-2.55-2.55C12.27 10.45 11.46 9 10 9c-1.45 0-2.27 1.44-1.93 2.52l-4.56 4.55C2.44 15.74 1 16.55 1 18c0 1.1.9 2 2 2 1.45 0 2.26-1.44 1.93-2.51l4.55-4.56c.3.09.74.09 1.04 0l2.55 2.55C12.73 16.55 13.54 18 15 18c1.45 0 2.27-1.44 1.93-2.52l3.56-3.55C21.56 12.26 23 11.45 23 10c0-1.1-.9-2-2-2z"/>
+    <path id="ic-tune" d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+    <path id="ic-psychology" d="M13 8.57a1.43 1.43 0 1 0 0 2.86 1.43 1.43 0 0 0 0-2.86ZM13 3C8.58 3 5 6.58 5 11c0 1.96.71 3.76 1.88 5.16L5 19h5l1.5-2.5h3L16 19h5l-2.5-4.17A7.96 7.96 0 0 0 20 11c0-4.42-3.58-8-8-8Zm1 10.5V16h-2v-2.5h-2.5v-2H12V9h2v2.5h2.5v2H14Z"/>
+    <filter id="nav-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="13" flood-color="#000000" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- screen -->
+  <rect width="412" height="915" fill="#F7FBF7"/>
+
+  <!-- status bar -->
+  <text x="20" y="28" font-family="Roboto, Arial, sans-serif" font-size="12" font-weight="600" fill="#1A1C1A">9:41</text>
+  <g fill="#1A1C1A">
+    <rect x="332" y="20" width="4" height="7" rx="1"/>
+    <rect x="339" y="17" width="4" height="10" rx="1"/>
+    <rect x="346" y="14" width="4" height="13" rx="1"/>
+    <rect x="353" y="11" width="4" height="16" rx="1"/>
+    <rect x="366" y="14" width="22" height="11" rx="3" fill="none" stroke="#1A1C1A" stroke-width="1.5"/>
+    <rect x="368" y="16" width="16" height="7" rx="1.5"/>
+  </g>
+
+  <!-- app bar -->
+  <text x="20" y="67" font-family="Roboto, Arial, sans-serif" font-size="24" font-weight="700" fill="#1A1C1A">Сегодня</text>
+  <text x="20" y="89" font-family="Roboto, Arial, sans-serif" font-size="13" fill="#414942">Среда, 19 ноября</text>
+  <circle cx="372" cy="70" r="20" fill="#E9EFEA"/>
+  <g transform="translate(361 59)" fill="#414942">
+    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4Zm0 2c-2.67 0-8 1.34-8 4v1h16v-1c0-2.66-5.33-4-8-4Z"/>
+  </g>
+
+  <!-- calories card -->
+  <rect x="16" y="112" width="380" height="184" rx="24" fill="#E9EFEA"/>
+  <circle cx="121" cy="204" r="62" fill="none" stroke="#CEE9D9" stroke-width="12"/>
+  <circle cx="121" cy="204" r="62" fill="none" stroke="#006C4C" stroke-width="12"
+          stroke-linecap="round" stroke-dasharray="280 390" transform="rotate(-90 121 204)"/>
+  <text x="121" y="199" text-anchor="middle" font-family="Roboto, Arial, sans-serif" font-size="28" font-weight="700" fill="#1A1C1A">1 840</text>
+  <text x="121" y="220" text-anchor="middle" font-family="Roboto, Arial, sans-serif" font-size="12" fill="#414942">из 2 250 ккал</text>
+  <text x="211" y="162" font-family="Roboto, Arial, sans-serif" font-size="13" font-weight="600" fill="#1A1C1A">Осталось 410 ккал</text>
+  <text x="211" y="181" font-family="Roboto, Arial, sans-serif" font-size="11" fill="#414942">дефицит 450 · расход 2 700</text>
+  <g font-family="Roboto, Arial, sans-serif" font-size="11" fill="#414942">
+    <text x="211" y="210">Белок</text>
+    <text x="350" y="210" text-anchor="end">128 / 160 г</text>
+    <rect x="211" y="216" width="150" height="6" rx="3" fill="#CEE9D9"/>
+    <rect x="211" y="216" width="120" height="6" rx="3" fill="#006C4C"/>
+    <text x="211" y="240">Жиры</text>
+    <text x="350" y="240" text-anchor="end">62 / 75 г</text>
+    <rect x="211" y="246" width="150" height="6" rx="3" fill="#CEE9D9"/>
+    <rect x="211" y="246" width="124" height="6" rx="3" fill="#006C4C"/>
+    <text x="211" y="270">Углеводы</text>
+    <text x="350" y="270" text-anchor="end">168 / 220 г</text>
+    <rect x="211" y="276" width="150" height="6" rx="3" fill="#CEE9D9"/>
+    <rect x="211" y="276" width="114" height="6" rx="3" fill="#006C4C"/>
+  </g>
+
+  <!-- health card -->
+  <rect x="16" y="310" width="380" height="88" rx="20" fill="#FFFFFF" stroke="#E2E8E3"/>
+  <g transform="translate(34 334)" fill="#006C4C">
+    <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2ZM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/>
+  </g>
+  <text x="76" y="346" font-family="Roboto, Arial, sans-serif" font-size="15" font-weight="600" fill="#1A1C1A">9 120 шагов</text>
+  <text x="76" y="365" font-family="Roboto, Arial, sans-serif" font-size="11" fill="#414942">540 активных ккал</text>
+  <g transform="translate(230 334)" fill="#006C4C">
+    <path d="M12.3 2C7.9 2 4 4.9 2.6 9h2.1c.8-1.8 2.2-3.3 4-4.1V7h1.5V2.2c.7-.1 1.4-.2 2.1-.2 4.4 0 8 3.6 8 8 0 2.2-.9 4.2-2.3 5.7l1.4 1.4A9.95 9.95 0 0 0 22 10c0-4.4-3.6-8-8-8h-1.7z"/>
+    <path d="M12.3 6c-.6 0-1.2.1-1.7.2v4.6l-3.3 3.3 1.1 1.1 3.9-3.9V6z"/>
+  </g>
+  <text x="272" y="346" font-family="Roboto, Arial, sans-serif" font-size="15" font-weight="600" fill="#1A1C1A">7 ч 10 мин</text>
+  <text x="272" y="365" font-family="Roboto, Arial, sans-serif" font-size="11" fill="#414942">сон · отбой 00:40</text>
+
+  <!-- meals card -->
+  <rect x="16" y="414" width="380" height="192" rx="20" fill="#FFFFFF" stroke="#E2E8E3"/>
+  <text x="34" y="444" font-family="Roboto, Arial, sans-serif" font-size="15" font-weight="600" fill="#1A1C1A">Дневник питания</text>
+  <text x="378" y="444" text-anchor="end" font-family="Roboto, Arial, sans-serif" font-size="11" fill="#006C4C">Добавить +</text>
+  <line x1="34" y1="458" x2="378" y2="458" stroke="#E2E8E3"/>
+  <g font-family="Roboto, Arial, sans-serif" font-size="12" fill="#1A1C1A">
+    <text x="34" y="484" font-weight="600">Завтрак</text>
+    <text x="378" y="484" text-anchor="end" fill="#414942">520 ккал</text>
+    <text x="34" y="506" fill="#414942">Овсянка с творогом и бананом · 320 г</text>
+    <text x="34" y="536" font-weight="600">Обед</text>
+    <text x="378" y="536" text-anchor="end" fill="#414942">740 ккал</text>
+    <text x="34" y="558" fill="#414942">Курица, рис, овощной салат · 480 г</text>
+    <text x="34" y="588" font-weight="600">Перекус</text>
+    <text x="378" y="588" text-anchor="end" fill="#414942">180 ккал</text>
+  </g>
+
+  <!-- workout card -->
+  <rect x="16" y="622" width="380" height="92" rx="20" fill="#006C4C"/>
+  <g transform="translate(34 648)" fill="#FFFFFF">
+    <path d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/>
+  </g>
+  <text x="76" y="658" font-family="Roboto, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Сегодня: Верх и кор</text>
+  <text x="76" y="678" font-family="Roboto, Arial, sans-serif" font-size="11" fill="#D8F5E7">4 упражнения · примерно 35 минут</text>
+  <rect x="286" y="646" width="94" height="34" rx="17" fill="#FFFFFF"/>
+  <text x="333" y="668" text-anchor="middle" font-family="Roboto, Arial, sans-serif" font-size="12" font-weight="600" fill="#006C4C">Начать</text>
+
+  <!-- floating bottom navigation -->
+  <g filter="url(#nav-shadow)">
+    <rect x="37" y="847" width="270" height="58" rx="29" fill="#E9EFEA"/>
+  </g>
+  <rect x="47" y="853" width="106" height="46" rx="23" fill="#B6F2CD"/>
+  <use href="#ic-today" x="0" y="0" transform="translate(61 865) scale(0.9167)" fill="#003920"/>
+  <text x="91" y="881" font-family="Roboto, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#003920">Сегодня</text>
+  <use href="#ic-fitness" transform="translate(168 865) scale(0.9167)" fill="#414942"/>
+  <use href="#ic-insights" transform="translate(216 865) scale(0.9167)" fill="#414942"/>
+  <use href="#ic-tune" transform="translate(264 865) scale(0.9167)" fill="#414942"/>
+
+  <!-- coach circle -->
+  <circle cx="346" cy="876" r="29" fill="#B6F2CD"/>
+  <use href="#ic-psychology" transform="translate(333 863) scale(1.0833)" fill="#003920"/>
+</svg>

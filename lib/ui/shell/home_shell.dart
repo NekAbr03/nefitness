@@ -7,16 +7,20 @@ import '../dashboard/dashboard_screen.dart';
 import '../progress/progress_screen.dart';
 import '../settings/settings_screen.dart';
 import '../workouts/workouts_screen.dart';
+import 'nav_tokens.dart';
 
-/// Каркас с плавающей «таблеткой» снизу: активная вкладка разворачивается
-/// в пилюлю с подписью, остальные — только иконки (как в Google Photos).
+/// Каркас с плавающей «таблеткой» снизу.
+///
+/// Четыре раздела живут в общей таблетке, а тренер вынесен в отдельный
+/// круглый акцент — как быстрый вход в диалог. Активная вкладка внутри
+/// таблетки разворачивается в пилюлю с подписью.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final index = ref.watch(selectedTabProvider);
+    final select = ref.read(selectedTabProvider.notifier).select;
 
     return Scaffold(
       extendBody: false,
@@ -32,79 +36,101 @@ class HomeShell extends ConsumerWidget {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(36),
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: 0.25),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Material(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(36),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _NavItem(
-                        icon: Icons.today_outlined,
-                        selectedIcon: Icons.today,
-                        label: 'Сегодня',
-                        selected: index == 0,
-                        onTap: () =>
-                            ref.read(selectedTabProvider.notifier).select(0),
-                      ),
-                      _NavItem(
-                        icon: Icons.fitness_center_outlined,
-                        selectedIcon: Icons.fitness_center,
-                        label: 'Тренировки',
-                        selected: index == 1,
-                        onTap: () =>
-                            ref.read(selectedTabProvider.notifier).select(1),
-                      ),
-                      _NavItem(
-                        icon: Icons.insights_outlined,
-                        selectedIcon: Icons.insights,
-                        label: 'Прогресс',
-                        selected: index == 2,
-                        onTap: () =>
-                            ref.read(selectedTabProvider.notifier).select(2),
-                      ),
-                      _NavItem(
-                        icon: Icons.psychology_outlined,
-                        selectedIcon: Icons.psychology,
-                        label: 'Тренер',
-                        selected: index == 3,
-                        onTap: () =>
-                            ref.read(selectedTabProvider.notifier).select(3),
-                      ),
-                      _NavItem(
-                        icon: Icons.tune_outlined,
-                        selectedIcon: Icons.tune,
-                        label: 'Настройки',
-                        selected: index == 4,
-                        onTap: () =>
-                            ref.read(selectedTabProvider.notifier).select(4),
-                      ),
-                    ],
-                  ),
+        minimum: const EdgeInsets.fromLTRB(
+          NavigationTokens.sideMargin,
+          0,
+          NavigationTokens.sideMargin,
+          NavigationTokens.bottomMargin,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // На узких экранах (360 dp) аккуратно уменьшаем всю панель,
+            // чтобы подпись активной вкладки не вызывала overflow.
+            return SizedBox(
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomCenter,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _NavPill(selectedIndex: index, onSelect: select),
+                    const SizedBox(width: NavigationTokens.gap),
+                    _CoachButton(selected: index == 3, onTap: () => select(3)),
+                  ],
                 ),
               ),
-            ),
-          ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPill extends StatelessWidget {
+  const _NavPill({required this.selectedIndex, required this.onSelect});
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.25),
+            blurRadius: NavigationTokens.shadowBlur,
+            offset: const Offset(0, NavigationTokens.shadowY),
+          ),
+        ],
+      ),
+      child: Material(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NavigationTokens.pillPaddingH,
+            vertical: NavigationTokens.pillPaddingV,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _NavItem(
+                icon: Icons.today_outlined,
+                selectedIcon: Icons.today,
+                label: 'Сегодня',
+                selected: selectedIndex == 0,
+                onTap: () => onSelect(0),
+              ),
+              _NavItem(
+                icon: Icons.fitness_center_outlined,
+                selectedIcon: Icons.fitness_center,
+                label: 'Тренировки',
+                selected: selectedIndex == 1,
+                onTap: () => onSelect(1),
+              ),
+              _NavItem(
+                icon: Icons.insights_outlined,
+                selectedIcon: Icons.insights,
+                label: 'Прогресс',
+                selected: selectedIndex == 2,
+                onTap: () => onSelect(2),
+              ),
+              _NavItem(
+                icon: Icons.tune_outlined,
+                selectedIcon: Icons.tune,
+                label: 'Настройки',
+                selected: selectedIndex == 4,
+                onTap: () => onSelect(4),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -133,47 +159,100 @@ class _NavItem extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(28),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(
-            horizontal: selected ? 12 : 9,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                selected ? selectedIcon : icon,
-                size: 20,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          label,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onPrimaryContainer,
-                            fontWeight: FontWeight.w600,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(NavigationTokens.itemRadius),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: selected
+                  ? NavigationTokens.itemSelectedPaddingH
+                  : NavigationTokens.itemPaddingH,
+              vertical: NavigationTokens.itemPaddingV,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(NavigationTokens.itemRadius),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selected ? selectedIcon : icon,
+                  size: NavigationTokens.iconSize,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: selected
+                      ? Padding(
+                          padding: const EdgeInsets.only(
+                            left: NavigationTokens.itemGap,
                           ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.fade,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CoachButton extends StatelessWidget {
+  const _CoachButton({required this.selected, required this.onTap});
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Тренер',
+      child: Tooltip(
+        message: 'Тренер',
+        child: Material(
+          color: selected ? scheme.primary : scheme.primaryContainer,
+          elevation: selected ? 8 : 3,
+          shadowColor: scheme.primary.withValues(alpha: 0.35),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: NavigationTokens.coachDiameter,
+              height: NavigationTokens.coachDiameter,
+              child: Icon(
+                selected ? Icons.psychology : Icons.psychology_outlined,
+                size: NavigationTokens.coachIconSize,
+                color: selected ? scheme.onPrimary : scheme.onPrimaryContainer,
               ),
-            ],
+            ),
           ),
         ),
       ),

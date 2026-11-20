@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>neFitness · нижняя навигация</title>
+<style>
+  :root {
+    --surface: #F7FBF7;
+    --surface-container: #E9EFEA;
+    --surface-high: #E2E8E3;
+    --on-surface: #1A1C1A;
+    --on-surface-variant: #414942;
+    --primary: #006C4C;
+    --on-primary: #FFFFFF;
+    --primary-container: #B6F2CD;
+    --on-primary-container: #003920;
+    --outline: #C1C9C1;
+    --shadow: rgba(0, 0, 0, 0.18);
+  }
+  [data-theme="dark"] {
+    --surface: #101411;
+    --surface-container: #1D211E;
+    --surface-high: #272B28;
+    --on-surface: #E1E3DF;
+    --on-surface-variant: #C1C9C1;
+    --primary: #6CDBAB;
+    --on-primary: #003824;
+    --primary-container: #005138;
+    --on-primary-container: #89F8C6;
+    --outline: #414942;
+    --shadow: rgba(0, 0, 0, 0.5);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    gap: 18px;
+    padding: 28px 16px;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif;
+    background: #202422;
+    color: #E1E3DF;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button {
+    border: 1px solid #4b524d;
+    background: #2b302d;
+    color: #e1e3df;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #353b37; }
+  button.active { background: #B6F2CD; color: #003920; border-color: transparent; font-weight: 600; }
+  .phone {
+    position: relative;
+    width: 412px;
+    height: 300px;
+    overflow: hidden;
+    border-radius: 26px;
+    background: var(--surface);
+    color: var(--on-surface);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+    transition: background .2s, color .2s;
+  }
+  .status {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 20px 0;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .status .battery { width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; }
+  .status .battery::after { content: ""; position: absolute; inset: 2px; background: currentColor; border-radius: 1px; }
+  .content { padding: 18px 20px; }
+  .content h1 { margin: 0; font-size: 24px; line-height: 1.2; }
+  .content p { margin: 5px 0 18px; color: var(--on-surface-variant); font-size: 13px; }
+  .card { height: 88px; border-radius: 20px; background: var(--surface-high); }
+  .nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }
+  .pill {
+    height: 58px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    border-radius: 29px;
+    background: var(--surface-container);
+    box-shadow: 0 8px 26px var(--shadow);
+    transition: background .2s;
+  }
+  .item {
+    height: 46px;
+    padding: 0 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 23px;
+    background: transparent;
+    color: var(--on-surface-variant);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s, color .2s, padding .2s;
+  }
+  .item .label { display: none; }
+  .item.active { padding: 0 14px; background: var(--primary-container); color: var(--on-primary-container); }
+  .item.active .label { display: inline; }
+  .icon { width: 22px; height: 22px; flex: 0 0 22px; fill: currentColor; }
+  .coach {
+    width: 58px;
+    height: 58px;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    box-shadow: 0 8px 24px var(--shadow);
+    cursor: pointer;
+    transition: background .2s, color .2s, transform .2s;
+  }
+  .coach:hover { transform: translateY(-1px); }
+  .coach.active { background: var(--primary); color: var(--on-primary); }
+  .coach .icon { width: 26px; height: 26px; flex-basis: 26px; }
+  .caption { font-size: 12px; color: #9aa39d; text-align: center; max-width: 412px; line-height: 1.5; }
+  @media (max-width: 430px) {
+    body { padding: 18px 8px; }
+    .phone { transform: scale(.86); transform-origin: top center; margin-bottom: -42px; }
+  }
+</style>
+</head>
+<body>
+  <div class="controls">
+    <button id="themeBtn" onclick="toggleTheme()">Тёмная тема</button>
+    <button data-tab="0" class="active" onclick="setTab(0)">Сегодня</button>
+    <button data-tab="1" onclick="setTab(1)">Тренировки</button>
+    <button data-tab="2" onclick="setTab(2)">Прогресс</button>
+    <button data-tab="3" onclick="setTab(3)">Тренер</button>
+    <button data-tab="4" onclick="setTab(4)">Настройки</button>
+  </div>
+
+  <div class="phone" id="phone" data-theme="light">
+    <div class="status"><span>9:41</span><span class="battery"></span></div>
+    <div class="content">
+      <h1>Сегодня</h1>
+      <p>Среда, 19 ноября</p>
+      <div class="card"></div>
+    </div>
+
+    <div class="nav">
+      <div class="pill">
+        <button class="item active" data-tab="0" onclick="setTab(0)" aria-label="Сегодня">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+          <span class="label">Сегодня</span>
+        </button>
+        <button class="item" data-tab="1" onclick="setTab(1)" aria-label="Тренировки">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg>
+          <span class="label">Тренировки</span>
+        </button>
+        <button class="item" data-tab="2" onclick="setTab(2)" aria-label="Прогресс">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 8c-1.45 0-2.26 1.44-1.93 2.51l-3.55 3.56c-.3-.09-.74-.09-1.04 0l-2.55-2.55C12.27 10.45 11.46 9 10 9c-1.45 0-2.27 1.44-1.93 2.52l-4.56 4.55C2.44 15.74 1 16.55 1 18c0 1.1.9 2 2 2 1.45 0 2.26-1.44 1.93-2.51l4.55-4.56c.3.09.74.09 1.04 0l2.55 2.55C12.73 16.55 13.54 18 15 18c1.45 0 2.27-1.44 1.93-2.52l3.56-3.55C21.56 12.26 23 11.45 23 10c0-1.1-.9-2-2-2z"/></svg>
+          <span class="label">Прогресс</span>
+        </button>
+        <button class="item" data-tab="4" onclick="setTab(4)" aria-label="Настройки">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+          <span class="label">Настройки</span>
+        </button>
+      </div>
+      <button class="coach" data-tab="3" onclick="setTab(3)" aria-label="Тренер">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M13 8.57a1.43 1.43 0 1 0 0 2.86 1.43 1.43 0 0 0 0-2.86ZM13 3C8.58 3 5 6.58 5 11c0 1.96.71 3.76 1.88 5.16L5 19h5l1.5-2.5h3L16 19h5l-2.5-4.17A7.96 7.96 0 0 0 20 11c0-4.42-3.58-8-8-8Zm1 10.5V16h-2v-2.5h-2.5v-2H12V9h2v2.5h2.5v2H14Z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <p class="caption">
+    Размеры: таблетка 58 dp, круг тренера 58 dp, зазор 10 dp, поля 16/10 dp.<br>
+    В приложении цвета приходят из обоев Material You, здесь — fallback-палитра.
+  </p>
+
+<script>
+  const phone = document.getElementById('phone');
+  const themeBtn = document.getElementById('themeBtn');
+
+  function toggleTheme() {
+    const dark = phone.dataset.theme !== 'dark';
+    phone.dataset.theme = dark ? 'dark' : 'light';
+    themeBtn.textContent = dark ? 'Светлая тема' : 'Тёмная тема';
+    themeBtn.classList.toggle('active', dark);
+  }
+
+  function setTab(index) {
+    document.querySelectorAll('[data-tab]').forEach((node) => {
+      node.classList.toggle('active', Number(node.dataset.tab) === index);
+    });
+  }
+</script>
+</body>
+</html>
