@@ -52,7 +52,7 @@ class ProgressScreen extends ConsumerWidget {
               : chartItems;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
             children: [
               Card(
                 child: Padding(

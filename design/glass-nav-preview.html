@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>neFitness — glass nav preview</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 412px; height: 915px; background: #0d0714; }
+  body {
+    font-family: Roboto, "Segoe UI", Arial, sans-serif;
+    color: #f4ecff;
+    overflow: hidden;
+  }
+  .screen {
+    position: relative;
+    width: 412px;
+    height: 915px;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 500px at 80% -10%, #3c1a5e 0%, transparent 55%),
+      radial-gradient(700px 400px at 0% 30%, #211033 0%, transparent 60%),
+      #0d0714;
+  }
+  .status {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 20px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f4ecff;
+  }
+  .status .battery { width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; }
+  .status .battery::after { content: ""; position: absolute; inset: 2px; background: currentColor; border-radius: 1px; }
+  .appbar { padding: 18px 20px 0; }
+  .appbar h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; }
+  .date-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: #cbb8e6; font-size: 13px; }
+  .chip { background: #3a2450; color: #e7d6ff; border-radius: 999px; padding: 4px 10px; font-size: 11px; }
+  .content { padding: 16px 16px 0; }
+  .card {
+    background: #1b1127;
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+  .health { display: flex; justify-content: space-between; gap: 10px; }
+  .metric { flex: 1; }
+  .metric .label { font-size: 11px; color: #b9a6d4; }
+  .metric .value { font-size: 22px; font-weight: 700; margin-top: 3px; }
+  .metric .sub { font-size: 10px; color: #9e8bb8; margin-top: 2px; }
+  .section-title { display: flex; justify-content: space-between; align-items: center; margin: 6px 4px 8px; font-size: 15px; font-weight: 700; }
+  .section-title span { color: #d9c7f3; font-size: 12px; font-weight: 500; }
+  .meal-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2b1c3d; }
+  .meal-row:last-child { border-bottom: 0; }
+  .meal-name { font-size: 15px; font-weight: 600; }
+  .meal-desc { font-size: 11px; color: #b9a6d4; margin-top: 3px; }
+  .meal-kcal { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .dinner { margin-bottom: 0; }
+  .dinner .meal-row { border-bottom: 0; }
+  .under-nav-card {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 720px;
+    height: 160px;
+    border-radius: 20px;
+    background: #1b1127;
+    padding: 16px;
+    z-index: 1;
+  }
+  .under-nav-card .meal-row { border-bottom: 0; }
+  .under-nav-card .hint { margin-top: 18px; font-size: 12px; color: #b9a6d4; }
+  .nav {
+    position: absolute;
+    left: 0; right: 0; bottom: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 5;
+  }
+  .pill {
+    height: 58px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    border-radius: 29px;
+    background: rgba(37, 22, 54, .62);
+    border: 1px solid rgba(216, 190, 255, .12);
+    box-shadow: 0 10px 30px rgba(0,0,0,.38);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  }
+  .item {
+    height: 46px;
+    padding: 0 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 23px;
+    background: transparent;
+    color: #d7c7ef;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .item.active { padding: 0 14px; background: #6a3da0; color: #fff; box-shadow: 0 6px 18px rgba(106,61,160,.45); }
+  .item .label { display: none; }
+  .item.active .label { display: inline; }
+  .icon { width: 22px; height: 22px; flex: 0 0 22px; fill: currentColor; }
+  .coach {
+    width: 58px; height: 58px;
+    border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #6a3da0;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(106,61,160,.45);
+  }
+  .coach .icon { width: 26px; height: 26px; flex-basis: 26px; }
+  .gesture { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 108px; height: 4px; border-radius: 2px; background: #fff; opacity: .9; z-index: 6; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status"><span>19:06</span><span class="battery"></span></div>
+  <div class="appbar">
+    <h1>Пятница, 20 ноября</h1>
+    <div class="date-row"><span class="chip">Смена</span><span>BMR 1691 · активность 228</span></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="health">
+        <div class="metric"><div class="label">Шаги</div><div class="value">4 514</div><div class="sub">активность 228 ккал</div></div>
+        <div class="metric"><div class="label">Сон</div><div class="value">4 ч 21 мин</div><div class="sub">Health Connect</div></div>
+      </div>
+    </div>
+    <div class="section-title">Быстрое добавление <span>энергетик</span></div>
+    <div class="card">
+      <div class="meal-row"><div><div class="meal-name">Завтрак</div><div class="meal-desc">Блины с мясом · 210 г</div></div><div class="meal-kcal">483</div></div>
+      <div class="meal-row"><div><div class="meal-name">Обед</div><div class="meal-desc">Котлеты по-киевски · 270 г</div></div><div class="meal-kcal">727</div></div>
+      <div class="meal-row"><div><div class="meal-name">Ужин</div><div class="meal-desc">Пока пусто</div></div><div class="meal-kcal">—</div></div>
+    </div>
+    <div class="card dinner">
+      <div class="meal-row"><div><div class="meal-name">Перекус</div><div class="meal-desc">Капучино · 360 г</div></div><div class="meal-kcal">103</div></div>
+    </div>
+  </div>
+
+  <div class="under-nav-card">
+    <div class="meal-row">
+      <div><div class="meal-name">Ужин</div><div class="meal-desc">Пока пусто — добавьте еду</div></div>
+      <div class="meal-kcal">—</div>
+    </div>
+    <div class="hint">Этот блок уходит под стеклянную панель и просвечивает через неё.</div>
+  </div>
+
+  <div class="nav">
+    <div class="pill">
+      <button class="item active">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+        <span class="label">Сегодня</span>
+      </button>
+      <button class="item">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg>
+      </button>
+      <button class="item">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 8c-1.45 0-2.26 1.44-1.93 2.51l-3.55 3.56c-.3-.09-.74-.09-1.04 0l-2.55-2.55C12.27 10.45 11.46 9 10 9c-1.45 0-2.27 1.44-1.93 2.52l-4.56 4.55C2.44 15.74 1 16.55 1 18c0 1.1.9 2 2 2 1.45 0 2.26-1.44 1.93-2.51l4.55-4.56c.3.09.74.09 1.04 0l2.55 2.55C12.73 16.55 13.54 18 15 18c1.45 0 2.27-1.44 1.93-2.52l3.56-3.55C21.56 12.26 23 11.45 23 10c0-1.1-.9-2-2-2z"/></svg>
+      </button>
+      <button class="item">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+      </button>
+    </div>
+    <button class="coach">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M13 8.57a1.43 1.43 0 1 0 0 2.86 1.43 1.43 0 0 0 0-2.86ZM13 3C8.58 3 5 6.58 5 11c0 1.96.71 3.76 1.88 5.16L5 19h5l1.5-2.5h3L16 19h5l-2.5-4.17A7.96 7.96 0 0 0 20 11c0-4.42-3.58-8-8-8Zm1 10.5V16h-2v-2.5h-2.5v-2H12V9h2v2.5h2.5v2H14Z"/></svg>
+    </button>
+  </div>
+  <div class="gesture"></div>
+</div>
+</body>
+</html>

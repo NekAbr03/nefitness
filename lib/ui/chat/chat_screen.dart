@@ -193,7 +193,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // нижний блок поднимаем на её высоту. При открытой клавиатуре навигация
     // уже перекрыта — отступаем только на клавиатуру.
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomInset = keyboardInset > 0 ? keyboardInset + 8 : 12.0;
+    final bottomInset = keyboardInset > 0 ? keyboardInset + 8 : 78.0;
 
     return Scaffold(
       appBar: AppBar(

@@ -25,7 +25,7 @@ class HomeShell extends ConsumerWidget {
     final select = ref.read(selectedTabProvider.notifier).select;
 
     return Scaffold(
-      extendBody: false,
+      extendBody: true,
       body: IndexedStack(
         index: index,
         children: const [

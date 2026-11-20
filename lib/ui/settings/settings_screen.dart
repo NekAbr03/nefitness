@@ -618,7 +618,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
         ref.watch(coachMemoryProvider).asData?.value.length ?? 0;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
       children: [
         _Section(
           title: 'Провайдер AI',
