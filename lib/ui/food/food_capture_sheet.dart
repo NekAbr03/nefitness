@@ -296,11 +296,21 @@ class _FoodCaptureSheetState extends ConsumerState<FoodCaptureSheet> {
   Future<void> _save() async {
     final items = _drafts
         .map((draft) => draft.current)
-        .where((item) => item.grams > 0 && item.facts.kcal > 0)
+        .where(
+          (item) => item.grams > 0 && (item.facts.kcal > 0 || item.isDrink),
+        )
         .toList(growable: false);
 
     if (items.isEmpty) {
       setState(() => _error = 'Нет позиций с ненулевой калорийностью.');
+      return;
+    }
+    if (_meal == MealType.drinks && items.any((item) => !item.isDrink)) {
+      setState(
+        () => _error =
+            'В «Напитки» можно добавлять только напитки. Выберите другой приём '
+            'пищи для еды.',
+      );
       return;
     }
 
@@ -359,7 +369,11 @@ class _FoodCaptureSheetState extends ConsumerState<FoodCaptureSheet> {
             children: [
               Expanded(
                 child: Text(
-                  _stage == _Stage.input ? 'Добавить еду' : 'Проверьте порции',
+                  _stage == _Stage.input
+                      ? (_meal == MealType.drinks
+                            ? 'Добавить напиток'
+                            : 'Добавить еду')
+                      : 'Проверьте порции',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -394,15 +408,18 @@ class _FoodCaptureSheetState extends ConsumerState<FoodCaptureSheet> {
   }
 
   List<Widget> _buildInput(ThemeData theme) {
+    final isDrink = _meal == MealType.drinks;
     return [
       TextField(
         controller: _textController,
         minLines: 3,
         maxLines: 6,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          hintText: 'Например: 200 г творога 5%, кофе с молоком и банан',
-          labelText: 'Что вы съели',
+        decoration: InputDecoration(
+          hintText: isDrink
+              ? 'Например: кола 0,5 л, капучино 300 мл, вода 250 мл'
+              : 'Например: 200 г творога 5%, кофе с молоком и банан',
+          labelText: isDrink ? 'Что вы выпили' : 'Что вы съели',
           alignLabelWithHint: true,
         ),
       ),
@@ -600,12 +617,11 @@ class _MealSelector extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final meal in MealType.values)
-          if (meal != MealType.drinks)
-            ChoiceChip(
-              label: Text(meal.label),
-              selected: selected == meal,
-              onSelected: (_) => onChanged(meal),
-            ),
+          ChoiceChip(
+            label: Text(meal.label),
+            selected: selected == meal,
+            onSelected: (_) => onChanged(meal),
+          ),
       ],
     );
   }

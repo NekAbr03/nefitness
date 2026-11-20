@@ -14,6 +14,7 @@ class MealSection extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    this.highlighted = false,
   });
 
   final MealType meal;
@@ -21,6 +22,7 @@ class MealSection extends StatelessWidget {
   final VoidCallback onAdd;
   final ValueChanged<FoodEntry> onEdit;
   final ValueChanged<FoodEntry> onDelete;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,16 @@ class MealSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
+        color: highlighted
+            ? theme.colorScheme.secondaryContainer
+            : theme.colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: highlighted ? theme.colorScheme.primary : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           child: Column(
@@ -163,24 +175,76 @@ class _EntryTile extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Действия',
-                icon: Icon(
-                  Icons.more_vert,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
+              LongPressDraggable<FoodEntry>(
+                data: entry,
+                hapticFeedbackOnStart: true,
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                feedback: _DragChip(entry: entry),
+                childWhenDragging: Opacity(
+                  opacity: 0.35,
+                  child: Icon(
+                    Icons.more_vert,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-                padding: EdgeInsets.zero,
-                onSelected: (value) {
-                  if (value == 'edit') onEdit();
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Изменить')),
-                  PopupMenuItem(value: 'delete', child: Text('Удалить')),
-                ],
+                child: PopupMenuButton<String>(
+                  tooltip: 'Действия или перетащите в другой приём',
+                  icon: Icon(
+                    Icons.more_vert,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onSelected: (value) {
+                    if (value == 'edit') onEdit();
+                    if (value == 'delete') onDelete();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                    PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                  ],
+                ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DragChip extends StatelessWidget {
+  const _DragChip({required this.entry});
+
+  final FoodEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 240),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.inverseSurface,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [
+            BoxShadow(
+              blurRadius: 12,
+              offset: Offset(0, 4),
+              color: Color(0x33000000),
+            ),
+          ],
+        ),
+        child: Text(
+          entry.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: scheme.onInverseSurface,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

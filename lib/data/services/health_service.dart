@@ -95,9 +95,16 @@ class HealthService {
   }
 
   /// Показывает системный экран выдачи разрешений Health Connect.
-  Future<bool> requestPermissions() async {
+  ///
+  /// [force] сначала отзывает доступ, чтобы Android показал диалог заново,
+  /// даже если приложение считает разрешения уже выданными.
+  Future<bool> requestPermissions({bool force = false}) async {
     try {
       await _ensureConfigured();
+      if (force && Platform.isAndroid) {
+        await _health.revokePermissions();
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
       return await _health.requestAuthorization(
         readTypes,
         permissions: _readAccess,

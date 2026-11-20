@@ -10,11 +10,13 @@ class HealthCard extends StatelessWidget {
     super.key,
     required this.data,
     required this.onConnect,
+    required this.onReconnect,
     required this.onRefresh,
   });
 
   final DashboardData data;
   final Future<void> Function() onConnect;
+  final Future<void> Function() onReconnect;
   final VoidCallback onRefresh;
 
   @override
@@ -61,6 +63,7 @@ class HealthCard extends StatelessWidget {
                     'и сну. Данные читаются только с вашего разрешения.',
                 buttonLabel: 'Разрешить доступ',
                 onPressed: onConnect,
+                onReconnect: onReconnect,
               )
             else if (status == HealthSyncStatus.error)
               _ConnectBlock(
@@ -214,11 +217,13 @@ class _ConnectBlock extends StatelessWidget {
     required this.text,
     required this.buttonLabel,
     required this.onPressed,
+    this.onReconnect,
   });
 
   final String text;
   final String buttonLabel;
   final VoidCallback onPressed;
+  final VoidCallback? onReconnect;
 
   @override
   Widget build(BuildContext context) {
@@ -233,9 +238,18 @@ class _ConnectBlock extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        FilledButton.tonal(
-          onPressed: () => onPressed(),
-          child: Text(buttonLabel),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.tonal(onPressed: onPressed, child: Text(buttonLabel)),
+            if (onReconnect != null)
+              TextButton(
+                onPressed: onReconnect,
+                child: const Text('Переспросить'),
+              ),
+          ],
         ),
       ],
     );

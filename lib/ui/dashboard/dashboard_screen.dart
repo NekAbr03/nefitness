@@ -13,10 +13,8 @@ import '../../providers/food_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../common/format.dart';
 import '../food/entry_sheets.dart';
-import '../food/drink_sheet.dart';
 import '../food/food_capture_sheet.dart';
 import 'widgets/calorie_summary_card.dart';
-import 'widgets/drink_card.dart';
 import 'widgets/health_card.dart';
 import 'widgets/meal_section.dart';
 
@@ -32,7 +30,11 @@ class DashboardScreen extends ConsumerWidget {
     await ref.read(dashboardProvider.future);
   }
 
-  Future<void> _connectHealth(BuildContext context, WidgetRef ref) async {
+  Future<void> _connectHealth(
+    BuildContext context,
+    WidgetRef ref, {
+    bool force = false,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     final service = ref.read(healthServiceProvider);
 
@@ -58,10 +60,15 @@ class DashboardScreen extends ConsumerWidget {
       return;
     }
 
-    final granted = await service.requestPermissions();
+    final granted = await service.requestPermissions(force: force);
     if (!granted) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Health Connect не выдал разрешения')),
+        const SnackBar(
+          content: Text(
+            'Health Connect не выдал разрешения. Проверьте доступ в '
+            'Health Connect → Разрешения.',
+          ),
+        ),
       );
     }
 
@@ -89,22 +96,26 @@ class DashboardScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _addWater(
+  Future<void> _moveEntry(
     BuildContext context,
     WidgetRef ref,
-    String day,
-    double ml,
+    FoodEntry entry,
+    MealType meal,
   ) async {
+    if (entry.mealType == meal) return;
     final messenger = ScaffoldMessenger.of(context);
-    final at = day == todayKey()
-        ? DateTime.now()
-        : dayStart(day).add(const Duration(hours: 12));
     try {
-      await ref.read(foodActionsProvider).addWater(ml, consumedAt: at);
-      messenger.showSnackBar(SnackBar(content: Text('+${ml.round()} мл воды')));
+      await ref
+          .read(foodActionsProvider)
+          .updateEntry(entry.copyWith(mealType: meal));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('«${entry.name}» → ${meal.label.toLowerCase()}'),
+        ),
+      );
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Не удалось добавить воду: $error')),
+        SnackBar(content: Text('Не удалось перенести: $error')),
       );
     }
   }
@@ -200,10 +211,12 @@ class DashboardScreen extends ConsumerWidget {
                     entries: entries,
                     quickProducts: quickProducts,
                     onConnect: () => _connectHealth(context, ref),
+                    onReconnect: () =>
+                        _connectHealth(context, ref, force: true),
                     onRefresh: () => _refresh(ref),
                     onDeleteEntry: (entry) => _deleteEntry(context, ref, entry),
-                    onAddWater: (ml) => _addWater(context, ref, value.day, ml),
-                    onAddDrink: () => showDrinkSheet(context, day: value.day),
+                    onMoveEntry: (entry, meal) =>
+                        _moveEntry(context, ref, entry, meal),
                   ),
                 ),
               ),
@@ -349,26 +362,25 @@ class _DashboardBody extends StatelessWidget {
     required this.entries,
     required this.quickProducts,
     required this.onConnect,
+    required this.onReconnect,
     required this.onRefresh,
     required this.onDeleteEntry,
-    required this.onAddWater,
-    required this.onAddDrink,
+    required this.onMoveEntry,
   });
 
   final DashboardData data;
   final List<FoodEntry> entries;
   final List<FoodProduct> quickProducts;
   final Future<void> Function() onConnect;
+  final Future<void> Function() onReconnect;
   final VoidCallback onRefresh;
   final ValueChanged<FoodEntry> onDeleteEntry;
-  final ValueChanged<double> onAddWater;
-  final VoidCallback onAddDrink;
+  final Future<void> Function(FoodEntry entry, MealType meal) onMoveEntry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final day = data.day;
-    final drinks = entries.where((entry) => entry.isDrink).toList();
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -379,14 +391,13 @@ class _DashboardBody extends StatelessWidget {
           onEditWeight: () => showWeightSheet(context, day: day),
         ),
         const SizedBox(height: 12),
-        HealthCard(data: data, onConnect: onConnect, onRefresh: onRefresh),
-        const SizedBox(height: 12),
-        DrinkCard(
-          drinks: drinks,
-          goalMl: data.waterGoalMl,
-          onAddWater: onAddWater,
-          onAddDrink: onAddDrink,
+        HealthCard(
+          data: data,
+          onConnect: onConnect,
+          onReconnect: onReconnect,
+          onRefresh: onRefresh,
         ),
+        const SizedBox(height: 12),
         if (quickProducts.isNotEmpty) ...[
           const SizedBox(height: 16),
           _QuickProductsRow(products: quickProducts, day: day),
@@ -415,16 +426,27 @@ class _DashboardBody extends StatelessWidget {
           _EmptyDiary(onAdd: () => showFoodCaptureSheet(context, day: day))
         else
           for (final meal in MealType.values)
-            MealSection(
-              meal: meal,
-              entries: entries
-                  .where((entry) => entry.mealType == meal)
-                  .toList(),
-              onAdd: () => meal == MealType.drinks
-                  ? showDrinkSheet(context, day: day)
-                  : showFoodCaptureSheet(context, initialMeal: meal, day: day),
-              onEdit: (entry) => showEditEntrySheet(context, entry),
-              onDelete: onDeleteEntry,
+            DragTarget<FoodEntry>(
+              onWillAcceptWithDetails: (details) {
+                final entry = details.data;
+                if (entry.mealType == meal) return false;
+                // В «Напитки» можно переносить только напитки, а напитки —
+                // только внутри «Напитков».
+                if (meal == MealType.drinks) return entry.isDrink;
+                return !entry.isDrink;
+              },
+              onAcceptWithDetails: (details) => onMoveEntry(details.data, meal),
+              builder: (context, candidate, rejected) => MealSection(
+                meal: meal,
+                highlighted: candidate.isNotEmpty,
+                entries: entries
+                    .where((entry) => entry.mealType == meal)
+                    .toList(),
+                onAdd: () =>
+                    showFoodCaptureSheet(context, initialMeal: meal, day: day),
+                onEdit: (entry) => showEditEntrySheet(context, entry),
+                onDelete: onDeleteEntry,
+              ),
             ),
       ],
     );
