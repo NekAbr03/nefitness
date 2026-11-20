@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -83,53 +85,59 @@ class _NavPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
         boxShadow: [
           BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.25),
-            blurRadius: NavigationTokens.shadowBlur,
-            offset: const Offset(0, NavigationTokens.shadowY),
+            color: scheme.shadow.withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Material(
-        color: scheme.surfaceContainer,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: NavigationTokens.pillPaddingH,
-            vertical: NavigationTokens.pillPaddingV,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _NavItem(
-                icon: Icons.today_outlined,
-                selectedIcon: Icons.today,
-                label: 'Сегодня',
-                selected: selectedIndex == 0,
-                onTap: () => onSelect(0),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Material(
+            color: scheme.surfaceContainer.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NavigationTokens.pillPaddingH,
+                vertical: NavigationTokens.pillPaddingV,
               ),
-              _NavItem(
-                icon: Icons.fitness_center_outlined,
-                selectedIcon: Icons.fitness_center,
-                label: 'Тренировки',
-                selected: selectedIndex == 1,
-                onTap: () => onSelect(1),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _NavItem(
+                    icon: Icons.today_outlined,
+                    selectedIcon: Icons.today,
+                    label: 'Сегодня',
+                    selected: selectedIndex == 0,
+                    onTap: () => onSelect(0),
+                  ),
+                  _NavItem(
+                    icon: Icons.fitness_center_outlined,
+                    selectedIcon: Icons.fitness_center,
+                    label: 'Тренировки',
+                    selected: selectedIndex == 1,
+                    onTap: () => onSelect(1),
+                  ),
+                  _NavItem(
+                    icon: Icons.insights_outlined,
+                    selectedIcon: Icons.insights,
+                    label: 'Прогресс',
+                    selected: selectedIndex == 2,
+                    onTap: () => onSelect(2),
+                  ),
+                  _NavItem(
+                    icon: Icons.tune_outlined,
+                    selectedIcon: Icons.tune,
+                    label: 'Настройки',
+                    selected: selectedIndex == 4,
+                    onTap: () => onSelect(4),
+                  ),
+                ],
               ),
-              _NavItem(
-                icon: Icons.insights_outlined,
-                selectedIcon: Icons.insights,
-                label: 'Прогресс',
-                selected: selectedIndex == 2,
-                onTap: () => onSelect(2),
-              ),
-              _NavItem(
-                icon: Icons.tune_outlined,
-                selectedIcon: Icons.tune,
-                label: 'Настройки',
-                selected: selectedIndex == 4,
-                onTap: () => onSelect(4),
-              ),
-            ],
+            ),
           ),
         ),
       ),

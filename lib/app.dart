@@ -16,14 +16,10 @@ class RecompApp extends ConsumerWidget {
     final settings = ref.watch(settingsControllerProvider);
     final preference =
         settings.asData?.value.themePreference ?? AppThemePreference.system;
-    final seed = ref.watch(wallpaperSeedProvider).asData?.value;
+    final palette = ref.watch(wallpaperPaletteProvider).asData?.value;
 
-    final lightScheme = seed == null
-        ? null
-        : ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
-    final darkScheme = seed == null
-        ? null
-        : ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
+    final lightScheme = palette?.light;
+    final darkScheme = palette?.dark;
 
     return MaterialApp(
       title: 'neFitness',

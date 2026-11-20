@@ -1,6 +1,7 @@
 package com.nekabr.recomp
 
 import android.os.Build
+import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -9,8 +10,9 @@ import io.flutter.plugin.common.MethodChannel
  * Health Connect запрашивает разрешения через registerForActivityResult,
  * которому нужен ComponentActivity. FlutterFragmentActivity даёт это из коробки.
  *
- * Дополнительно отдаём во Flutter системные accent-цвета Android 12+, чтобы
- * тема следовала Material You (палитра обоев) без сторонних плагинов.
+ * Дополнительно отдаём во Flutter полную системную палитру Android 12+,
+ * чтобы тема точно совпадала с Material You, а не была пересчитана из одного
+ * seed-цвета.
  */
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -18,19 +20,28 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nefitness/theme")
             .setMethodCallHandler { call, result ->
-                if (call.method != "wallpaperColors") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val colors = listOf(
-                        getColor(android.R.color.system_accent1_500),
-                        getColor(android.R.color.system_accent2_500),
-                        getColor(android.R.color.system_accent3_500),
-                    )
-                    result.success(colors)
-                } else {
-                    result.success(null)
+                when (call.method) {
+                    "wallpaperColors" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            result.success(
+                                listOf(
+                                    getColor(android.R.color.system_accent1_500),
+                                    getColor(android.R.color.system_accent2_500),
+                                    getColor(android.R.color.system_accent3_500),
+                                ),
+                            )
+                        } else {
+                            result.success(null)
+                        }
+                    }
+                    "dynamicPalette" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            result.success(dynamicPalette())
+                        } else {
+                            result.success(null)
+                        }
+                    }
+                    else -> result.notImplemented()
                 }
             }
 
@@ -38,5 +49,91 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "nefitness/calendar",
         ).setMethodCallHandler(CalendarBridge(this)::handle)
+    }
+
+    /**
+     * 5 тональных палитр по 13 тонов:
+     * accent1, accent2, accent3, neutral1, neutral2.
+     * Порядок тонов: 1000, 900, ..., 0.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun dynamicPalette(): List<Int> {
+        val accent1 = intArrayOf(
+            android.R.color.system_accent1_1000,
+            android.R.color.system_accent1_900,
+            android.R.color.system_accent1_800,
+            android.R.color.system_accent1_700,
+            android.R.color.system_accent1_600,
+            android.R.color.system_accent1_500,
+            android.R.color.system_accent1_400,
+            android.R.color.system_accent1_300,
+            android.R.color.system_accent1_200,
+            android.R.color.system_accent1_100,
+            android.R.color.system_accent1_50,
+            android.R.color.system_accent1_10,
+            android.R.color.system_accent1_0,
+        )
+        val accent2 = intArrayOf(
+            android.R.color.system_accent2_1000,
+            android.R.color.system_accent2_900,
+            android.R.color.system_accent2_800,
+            android.R.color.system_accent2_700,
+            android.R.color.system_accent2_600,
+            android.R.color.system_accent2_500,
+            android.R.color.system_accent2_400,
+            android.R.color.system_accent2_300,
+            android.R.color.system_accent2_200,
+            android.R.color.system_accent2_100,
+            android.R.color.system_accent2_50,
+            android.R.color.system_accent2_10,
+            android.R.color.system_accent2_0,
+        )
+        val accent3 = intArrayOf(
+            android.R.color.system_accent3_1000,
+            android.R.color.system_accent3_900,
+            android.R.color.system_accent3_800,
+            android.R.color.system_accent3_700,
+            android.R.color.system_accent3_600,
+            android.R.color.system_accent3_500,
+            android.R.color.system_accent3_400,
+            android.R.color.system_accent3_300,
+            android.R.color.system_accent3_200,
+            android.R.color.system_accent3_100,
+            android.R.color.system_accent3_50,
+            android.R.color.system_accent3_10,
+            android.R.color.system_accent3_0,
+        )
+        val neutral1 = intArrayOf(
+            android.R.color.system_neutral1_1000,
+            android.R.color.system_neutral1_900,
+            android.R.color.system_neutral1_800,
+            android.R.color.system_neutral1_700,
+            android.R.color.system_neutral1_600,
+            android.R.color.system_neutral1_500,
+            android.R.color.system_neutral1_400,
+            android.R.color.system_neutral1_300,
+            android.R.color.system_neutral1_200,
+            android.R.color.system_neutral1_100,
+            android.R.color.system_neutral1_50,
+            android.R.color.system_neutral1_10,
+            android.R.color.system_neutral1_0,
+        )
+        val neutral2 = intArrayOf(
+            android.R.color.system_neutral2_1000,
+            android.R.color.system_neutral2_900,
+            android.R.color.system_neutral2_800,
+            android.R.color.system_neutral2_700,
+            android.R.color.system_neutral2_600,
+            android.R.color.system_neutral2_500,
+            android.R.color.system_neutral2_400,
+            android.R.color.system_neutral2_300,
+            android.R.color.system_neutral2_200,
+            android.R.color.system_neutral2_100,
+            android.R.color.system_neutral2_50,
+            android.R.color.system_neutral2_10,
+            android.R.color.system_neutral2_0,
+        )
+        return listOf(accent1, accent2, accent3, neutral1, neutral2)
+            .flatMap { palette -> palette.map { getColor(it) } }
     }
 }
