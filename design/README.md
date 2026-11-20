@@ -71,7 +71,6 @@
 - `primaryContainer` / `onPrimaryContainer` — активный пункт и круг тренера;
 - `primary` / `onPrimary` — открытый тренер;
 - `onSurfaceVariant` — неактивные иконки;
-- `shadow` — тень панели.
 
 ## Где менять в коде
 

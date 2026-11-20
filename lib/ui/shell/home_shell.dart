@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -80,65 +78,47 @@ class _NavPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Material(
-            color: scheme.surfaceContainer.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: NavigationTokens.pillPaddingH,
-                vertical: NavigationTokens.pillPaddingV,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _NavItem(
-                    icon: Icons.today_outlined,
-                    selectedIcon: Icons.today,
-                    label: 'Сегодня',
-                    selected: selectedIndex == 0,
-                    onTap: () => onSelect(0),
-                  ),
-                  _NavItem(
-                    icon: Icons.fitness_center_outlined,
-                    selectedIcon: Icons.fitness_center,
-                    label: 'Тренировки',
-                    selected: selectedIndex == 1,
-                    onTap: () => onSelect(1),
-                  ),
-                  _NavItem(
-                    icon: Icons.insights_outlined,
-                    selectedIcon: Icons.insights,
-                    label: 'Прогресс',
-                    selected: selectedIndex == 2,
-                    onTap: () => onSelect(2),
-                  ),
-                  _NavItem(
-                    icon: Icons.tune_outlined,
-                    selectedIcon: Icons.tune,
-                    label: 'Настройки',
-                    selected: selectedIndex == 4,
-                    onTap: () => onSelect(4),
-                  ),
-                ],
-              ),
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(NavigationTokens.pillRadius),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: NavigationTokens.pillPaddingH,
+          vertical: NavigationTokens.pillPaddingV,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _NavItem(
+              icon: Icons.today_outlined,
+              selectedIcon: Icons.today,
+              label: 'Сегодня',
+              selected: selectedIndex == 0,
+              onTap: () => onSelect(0),
             ),
-          ),
+            _NavItem(
+              icon: Icons.fitness_center_outlined,
+              selectedIcon: Icons.fitness_center,
+              label: 'Тренировки',
+              selected: selectedIndex == 1,
+              onTap: () => onSelect(1),
+            ),
+            _NavItem(
+              icon: Icons.insights_outlined,
+              selectedIcon: Icons.insights,
+              label: 'Прогресс',
+              selected: selectedIndex == 2,
+              onTap: () => onSelect(2),
+            ),
+            _NavItem(
+              icon: Icons.tune_outlined,
+              selectedIcon: Icons.tune,
+              label: 'Настройки',
+              selected: selectedIndex == 4,
+              onTap: () => onSelect(4),
+            ),
+          ],
         ),
       ),
     );
@@ -184,7 +164,7 @@ class _NavItem extends StatelessWidget {
               vertical: NavigationTokens.itemPaddingV,
             ),
             decoration: BoxDecoration(
-              color: selected ? scheme.primaryContainer : Colors.transparent,
+              color: selected ? scheme.secondaryContainer : Colors.transparent,
               borderRadius: BorderRadius.circular(NavigationTokens.itemRadius),
             ),
             child: Row(
@@ -194,7 +174,7 @@ class _NavItem extends StatelessWidget {
                   selected ? selectedIcon : icon,
                   size: NavigationTokens.iconSize,
                   color: selected
-                      ? scheme.onPrimaryContainer
+                      ? scheme.onSecondaryContainer
                       : scheme.onSurfaceVariant,
                 ),
                 AnimatedSize(
@@ -211,7 +191,7 @@ class _NavItem extends StatelessWidget {
                             softWrap: false,
                             overflow: TextOverflow.fade,
                             style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
+                              color: scheme.onSecondaryContainer,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -245,8 +225,6 @@ class _CoachButton extends StatelessWidget {
         message: 'Тренер',
         child: Material(
           color: selected ? scheme.primary : scheme.primaryContainer,
-          elevation: selected ? 8 : 3,
-          shadowColor: scheme.primary.withValues(alpha: 0.35),
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

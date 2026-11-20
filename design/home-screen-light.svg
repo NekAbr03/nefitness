@@ -100,9 +100,9 @@
   <g filter="url(#nav-shadow)">
     <rect x="37" y="847" width="270" height="58" rx="29" fill="#E9EFEA"/>
   </g>
-  <rect x="47" y="853" width="106" height="46" rx="23" fill="#B6F2CD"/>
-  <use href="#ic-today" x="0" y="0" transform="translate(61 865) scale(0.9167)" fill="#003920"/>
-  <text x="91" y="881" font-family="Roboto, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#003920">Сегодня</text>
+  <rect x="47" y="853" width="106" height="46" rx="23" fill="#CEE9D9"/>
+  <use href="#ic-today" x="0" y="0" transform="translate(61 865) scale(0.9167)" fill="#102019"/>
+  <text x="91" y="881" font-family="Roboto, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#102019">Сегодня</text>
   <use href="#ic-fitness" transform="translate(168 865) scale(0.9167)" fill="#414942"/>
   <use href="#ic-insights" transform="translate(216 865) scale(0.9167)" fill="#414942"/>
   <use href="#ic-tune" transform="translate(264 865) scale(0.9167)" fill="#414942"/>

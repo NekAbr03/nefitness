@@ -34,7 +34,4 @@ class NavigationTokens {
   /// Отступы от краёв экрана.
   static const double sideMargin = 16;
   static const double bottomMargin = 10;
-
-  static const double shadowBlur = 26;
-  static const double shadowY = 8;
 }
