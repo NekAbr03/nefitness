@@ -14,15 +14,16 @@ import '../../data/models/enums.dart';
 import '../../data/models/user_profile.dart';
 import '../../data/services/ai_food_parser.dart';
 import '../../data/services/backup_service.dart';
-import '../../data/services/demo_data_service.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/discovery_providers.dart';
 import '../../providers/food_providers.dart';
+import '../../providers/memory_providers.dart';
 import '../../providers/workout_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
+import '../coach/coach_memory_screen.dart';
 import '../schedule/schedule_import_sheet.dart';
 import 'model_picker_sheet.dart';
 import 'provider_picker_sheet.dart';
@@ -433,51 +434,6 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     }
   }
 
-  Future<void> _seedDemoFood() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Добавить тестовые дни?'),
-        content: const Text(
-          'В последние 4 дня до сегодняшнего будут добавлены записи питания '
-          'из дневника (6–9 сентября). Дни, где уже есть еда, не трогаем.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Добавить'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final inserted = await DemoDataService(
-        ref.read(appDatabaseProvider),
-      ).seedFoodHistory(days: 4);
-      ref.invalidate(todayEntriesProvider);
-      ref.invalidate(dashboardProvider);
-      ref.invalidate(dailyNutritionProvider);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            inserted == 0
-                ? 'Эти дни уже заполнены — ничего не добавлено'
-                : 'Добавлено записей: $inserted',
-          ),
-        ),
-      );
-    } catch (error) {
-      setState(() => _error = 'Не удалось добавить тестовые дни: $error');
-    }
-  }
-
   Future<void> _exportBackup() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _backupBusy = true);
@@ -571,6 +527,35 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     }
   }
 
+  Future<void> _clearMemory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Очистить память тренера?'),
+        content: const Text(
+          'Все сохранённые факты удалятся. История чата, питание, замеры и '
+          'тренировки останутся на месте.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Очистить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await ref.read(coachMemoryActionsProvider).clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Память тренера очищена')));
+  }
+
   Future<void> _openKeyPage() async {
     final preset = AiPreset.forPreset(widget.settings.providerPreset);
     if (preset.keysUrl.isEmpty) return;
@@ -589,6 +574,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final preset = widget.settings.providerPreset;
+    final memoryCount =
+        ref.watch(coachMemoryProvider).asData?.value.length ?? 0;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -918,12 +905,62 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 icon: const Icon(Icons.file_download_outlined, size: 18),
                 label: const Text('Импорт JSON'),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _backupBusy ? null : _seedDemoFood,
-                icon: const Icon(Icons.restaurant_outlined, size: 18),
-                label: const Text('Добавить тестовые дни питания'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Память тренера',
+          subtitle:
+              'Факты, которые тренер помнит между разговорами: ограничения, '
+              'вкусы, график, инвентарь и цели. Хранятся только на телефоне.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.psychology_alt_outlined,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      memoryCount == 0
+                          ? 'Память пока пуста'
+                          : '$memoryCount факт(ов) в памяти',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'до 80',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CoachMemoryScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.memory, size: 18),
+                label: const Text('Открыть память'),
+              ),
+              if (memoryCount > 0) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _clearMemory,
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                  label: const Text('Очистить всю память'),
+                ),
+              ],
             ],
           ),
         ),

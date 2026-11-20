@@ -450,3 +450,33 @@ Future<void> upgradeToV8(DatabaseExecutor db) async {
   }
   await batch.commit(noResult: true);
 }
+
+/// DDL версии 9: долговременная память тренера.
+///
+/// `key` уникален: повторное сохранение того же факта перезаписывает значение,
+/// а не копит дубли. Размер памяти дополнительно ограничен в DAO.
+const List<String> kSchemaV9 = <String>[
+  '''
+  CREATE TABLE ${Tables.coachMemory} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL DEFAULT 'other',
+    value TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'coach',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE INDEX idx_coach_memory_updated_at
+    ON ${Tables.coachMemory} (updated_at DESC)
+  ''',
+];
+
+Future<void> upgradeToV9(DatabaseExecutor db) async {
+  final batch = db.batch();
+  for (final statement in kSchemaV9) {
+    batch.execute(statement);
+  }
+  await batch.commit(noResult: true);
+}

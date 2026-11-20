@@ -9,10 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/chat_message.dart';
 import '../../data/models/coach_action.dart';
+import '../../core/day_key.dart';
 import '../../providers/chat_providers.dart';
 import '../../providers/coach_action_providers.dart';
+import '../../providers/memory_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/shell_providers.dart';
+import '../coach/coach_memory_screen.dart';
 import '../common/format.dart';
 
 /// Чат с ИИ-тренером. История и контекст остаются на устройстве.
@@ -138,8 +141,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Очистить контекст?'),
         content: const Text(
-          'История переписки удалится из локальной базы. Настройки и данные '
-          'о теле останутся.',
+          'История переписки удалится из локальной базы. Настройки, память '
+          'тренера и данные о теле останутся.',
         ),
         actions: [
           TextButton(
@@ -163,6 +166,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chat = ref.watch(chatControllerProvider);
     final apiKey = ref.watch(apiKeyControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
+    final memoryCount =
+        ref.watch(coachMemoryProvider).asData?.value.length ?? 0;
     final theme = Theme.of(context);
 
     final key = apiKey.asData?.value;
@@ -195,6 +200,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: const Text('Тренер'),
         actions: [
           IconButton(
+            tooltip: memoryCount == 0
+                ? 'Память тренера'
+                : 'Память тренера: $memoryCount факт(ов)',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CoachMemoryScreen(),
+              ),
+            ),
+            icon: Badge(
+              isLabelVisible: memoryCount > 0,
+              label: Text('$memoryCount'),
+              child: const Icon(Icons.psychology_alt_outlined),
+            ),
+          ),
+          IconButton(
             tooltip: 'Очистить контекст',
             onPressed: messages.isEmpty ? null : _clear,
             icon: const Icon(Icons.delete_sweep_outlined),
@@ -218,9 +238,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 children: [
                   if (value.messages.isEmpty)
                     _IntroCard(onPromptTap: _send)
-                  else
+                  else ...[
+                    if (value.messages.any(
+                      (message) => dayKey(message.createdAt) != todayKey(),
+                    ))
+                      _ContextResetBanner(
+                        onOpenMemory: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CoachMemoryScreen(),
+                          ),
+                        ),
+                      ),
                     for (final message in value.messages)
                       _Bubble(message: message),
+                  ],
                   if (value.sending) const _TypingBubble(),
                   if (value.error != null)
                     Padding(
@@ -515,6 +546,55 @@ class _ActionTileState extends State<_ActionTile> {
   }
 }
 
+class _ContextResetBanner extends StatelessWidget {
+  const _ContextResetBanner({required this.onOpenMemory});
+
+  final VoidCallback onOpenMemory;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.history_toggle_off,
+            size: 18,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Прошлые дни остались в истории на телефоне. В запрос уходят '
+              'только сегодняшний диалог и память тренера.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.35,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onOpenMemory,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text('Память'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TypingBubble extends StatelessWidget {
   const _TypingBubble();
 
@@ -580,8 +660,17 @@ class _IntroCard extends StatelessWidget {
             Text(
               'Перед ответом приложение подкладывает в промпт вес и состав тела, '
               'сон за 3 дня, график смен, КБЖУ и средний дефицит за неделю, '
-              'последние тренировки. Всё это остаётся на телефоне — в сеть '
-              'уходит только сам запрос к выбранному провайдеру.',
+              'последние тренировки и память. Всё это остаётся на телефоне — '
+              'в сеть уходит только сам запрос к выбранному провайдеру.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Контекст чата сбрасывается каждый день: тренер опирается на '
+              'сегодняшние сообщения и сохранённые факты, поэтому старые '
+              'диалоги не тратят токены.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

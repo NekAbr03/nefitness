@@ -29,8 +29,11 @@ class CoachContextBuilder {
     final weekTotals = await _db.entries.totalsForRange(shiftDay(key, -6), key);
     final schedule = await _db.schedule.between(key, shiftDay(key, 7));
     final sessions = await _db.workouts.recentSessions(limit: 3);
+    final memory = await _db.memories.digest();
 
     buffer.writeln('Дата: $key');
+    buffer.writeln('Долговременная память о пользователе:');
+    buffer.writeln(memory);
 
     final pattern = settings.workPattern;
     buffer.writeln(

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/day_key.dart';
 import '../data/models/chat_message.dart';
 import '../data/models/enums.dart';
 import '../data/services/ai_food_parser.dart';
@@ -10,6 +11,7 @@ import '../data/services/coach_tools.dart';
 import 'app_providers.dart';
 import 'dashboard_providers.dart';
 import 'food_providers.dart';
+import 'memory_providers.dart';
 import 'settings_providers.dart';
 
 /// Состояние чата: история, индикатор отправки и последняя ошибка.
@@ -104,9 +106,12 @@ class ChatController extends AsyncNotifier<ChatState> {
       }
 
       final context = await CoachContextBuilder(database).build();
-      final trimmedHistory = history.length > 12
-          ? history.sublist(history.length - 12)
-          : history;
+      // Дневной сброс: вчерашние сообщения остаются в локальной истории, но
+      // провайдеру не отправляются. Долговременные факты живут в памяти.
+      final todayMessages = await database.chat.since(dayStart(todayKey()));
+      final trimmedHistory = todayMessages.length > 12
+          ? todayMessages.sublist(todayMessages.length - 12)
+          : todayMessages;
 
       final toolbox = CoachToolbox(database);
       final reply = await ref
@@ -129,6 +134,8 @@ class ChatController extends AsyncNotifier<ChatState> {
         ),
       );
 
+      ref.invalidate(coachMemoryProvider);
+      ref.invalidate(databaseStatsProvider);
       state = AsyncData(ChatState(messages: [...history, assistant]));
     } on AiParserException catch (error) {
       state = AsyncData(ChatState(messages: history, error: error.message));

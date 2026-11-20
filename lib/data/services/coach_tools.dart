@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import '../db/app_database.dart';
 import '../../core/day_key.dart';
+import '../models/coach_memory.dart';
 import '../models/enums.dart';
 
-/// Инструменты, которые ИИ-тренер может вызывать для чтения локальных данных.
+/// Инструменты, которые ИИ-тренер может вызывать для чтения локальных данных
+/// и ведения долговременной памяти.
 ///
-/// Это read-only доступ: действия (запись веса, изменение плана) идут отдельно,
-/// через JSON-actions с подтверждением пользователя.
+/// Профиль, вес, план и прочие важные изменения по-прежнему идут через
+/// JSON-actions с подтверждением пользователя. Память — исключение: тренер
+/// сохраняет факты сам, а пользователь может отредактировать или удалить их.
 const List<Map<String, Object?>> coachToolDefinitions = [
   {
     'type': 'function',
@@ -111,6 +114,70 @@ const List<Map<String, Object?>> coachToolDefinitions = [
       },
     },
   },
+  {
+    'type': 'function',
+    'function': {
+      'name': 'remember_fact',
+      'description':
+          'Сохранить или перезаписать долговременный факт о пользователе. '
+          'Используй для устойчивых вещей: травмы и ограничения, вкусы, '
+          'режим дня, работа, инвентарь, привычки, цели. Один и тот же key '
+          'перезаписывает старое значение, поэтому не создавай дубли.',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'key': {
+            'type': 'string',
+            'description':
+                'Короткий стабильный ключ на латинице или кириллице: '
+                'knee, food_dislikes, work_schedule, sleep_habits.',
+          },
+          'category': {
+            'type': 'string',
+            'enum': [
+              'profile',
+              'health',
+              'food',
+              'training',
+              'work',
+              'goals',
+              'life',
+              'other',
+            ],
+          },
+          'value': {
+            'type': 'string',
+            'description': 'Факт в 1–3 предложениях, без воды.',
+          },
+        },
+        'required': ['key', 'category', 'value'],
+      },
+    },
+  },
+  {
+    'type': 'function',
+    'function': {
+      'name': 'forget_fact',
+      'description': 'Удалить устаревший или неверный факт из памяти по key.',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'key': {'type': 'string'},
+        },
+        'required': ['key'],
+      },
+    },
+  },
+  {
+    'type': 'function',
+    'function': {
+      'name': 'get_memory',
+      'description':
+          'Полная память тренера. Обычно уже есть в контексте; вызывай, если '
+          'дайджест обрезан или нужно проверить точную формулировку.',
+      'parameters': {'type': 'object', 'properties': <String, Object?>{}},
+    },
+  },
 ];
 
 /// Выполняет инструменты поверх локальной SQLite.
@@ -130,6 +197,9 @@ class CoachToolbox {
         'get_week_schedule' => await _weekSchedule(),
         'get_shift_schedule' => await _shiftSchedule(arguments),
         'search_foods' => await _searchFoods(arguments),
+        'remember_fact' => await _rememberFact(arguments),
+        'forget_fact' => await _forgetFact(arguments),
+        'get_memory' => await _memory(),
         _ => {'error': 'Неизвестный инструмент: $name'},
       };
       return jsonEncode(result);
@@ -318,6 +388,54 @@ class CoachToolbox {
             'default_grams': product.defaultGrams,
           },
       ],
+    };
+  }
+
+  Future<Map<String, Object?>> _rememberFact(Map<String, dynamic> args) async {
+    final key = args['key']?.toString().trim() ?? '';
+    final value = args['value']?.toString().trim() ?? '';
+    if (key.isEmpty || value.isEmpty) {
+      return {'error': 'Для запоминания нужны key и value'};
+    }
+    final saved = await _db.memories.save(
+      key: key,
+      category: args['category']?.toString() ?? 'other',
+      value: value,
+    );
+    return {
+      'saved': true,
+      'key': saved.key,
+      'category': saved.category.code,
+      'total': await _db.memories.count(),
+      'note': 'Факт сохранён. При изменении используй тот же key.',
+    };
+  }
+
+  Future<Map<String, Object?>> _forgetFact(Map<String, dynamic> args) async {
+    final key = args['key']?.toString().trim() ?? '';
+    if (key.isEmpty) return {'error': 'Не указан key'};
+    final deleted = await _db.memories.deleteByKey(key);
+    return {
+      'deleted': deleted > 0,
+      'key': key,
+      'total': await _db.memories.count(),
+    };
+  }
+
+  Future<Map<String, Object?>> _memory() async {
+    final items = await _db.memories.all();
+    return {
+      'items': [
+        for (final item in items)
+          {
+            'key': item.key,
+            'category': item.category.code,
+            'value': item.value,
+            'updated_at': item.updatedAt.toIso8601String(),
+            'source': item.source,
+          },
+      ],
+      'limit': CoachMemory.maxEntries,
     };
   }
 

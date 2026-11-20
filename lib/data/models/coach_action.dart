@@ -31,6 +31,8 @@ class CoachAction {
         return 'Заменить программу ${data['program'] ?? ''}';
       case 'update_today':
         return 'Скорректировать тренировку на сегодня';
+      case 'save_memory':
+        return 'Запомнить: ${data['value'] ?? data['key'] ?? ''}';
       default:
         return 'Действие: $type';
     }

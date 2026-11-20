@@ -115,6 +115,12 @@ class _StatsBody extends StatelessWidget {
                   label: 'Тренировки',
                   value: stats.workoutCount,
                 ),
+                const Divider(height: 1),
+                _CountRow(
+                  icon: Icons.psychology_alt_outlined,
+                  label: 'Факты в памяти тренера',
+                  value: stats.memoryCount,
+                ),
               ],
             ),
           ),

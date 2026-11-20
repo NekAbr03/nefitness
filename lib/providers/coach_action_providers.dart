@@ -10,6 +10,7 @@ import 'app_providers.dart';
 import 'chat_providers.dart';
 import 'settings_providers.dart';
 import 'dashboard_providers.dart';
+import 'memory_providers.dart';
 import 'workout_providers.dart';
 
 /// Применение действий, которые предложил тренер в чате.
@@ -42,6 +43,8 @@ class CoachActions {
         return _setWorkoutNote(action);
       case 'update_profile':
         return _updateProfile(action);
+      case 'save_memory':
+        return _saveMemory(action);
       default:
         throw StateError('Неизвестное действие: ${action.type}');
     }
@@ -237,5 +240,25 @@ class CoachActions {
     _ref.invalidate(profileControllerProvider);
     _ref.invalidate(settingsControllerProvider);
     return 'Обновлено: ${changed.join(', ')}';
+  }
+
+  Future<String> _saveMemory(CoachAction action) async {
+    final key = action.data['key']?.toString().trim() ?? '';
+    final value = action.data['value']?.toString().trim() ?? '';
+    if (key.isEmpty || value.isEmpty) {
+      throw StateError('В действии памяти нет key или value');
+    }
+    final memory = await _ref
+        .read(appDatabaseProvider)
+        .memories
+        .save(
+          key: key,
+          category: action.data['category']?.toString() ?? 'other',
+          value: value,
+          source: 'coach',
+        );
+    _ref.invalidate(coachMemoryProvider);
+    _ref.invalidate(databaseStatsProvider);
+    return 'Запомнено: ${memory.title}';
   }
 }

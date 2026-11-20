@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ne_fitness/core/day_key.dart';
 import 'package:ne_fitness/data/db/app_database.dart';
 import 'package:ne_fitness/data/services/backup_service.dart';
+import 'package:ne_fitness/data/services/coach_tools.dart';
 import 'package:ne_fitness/data/models/enums.dart';
 import 'package:ne_fitness/data/models/chat_message.dart';
 import 'package:ne_fitness/data/models/coach_action.dart';
+import 'package:ne_fitness/data/models/coach_memory.dart';
 import 'package:ne_fitness/data/models/exercise_log.dart';
 import 'package:ne_fitness/data/models/food_entry.dart';
 import 'package:ne_fitness/data/models/food_product.dart';
@@ -415,6 +417,11 @@ void main() {
       Measurement.at(measuredAt: now, weightKg: 75.6),
     );
     await db.workoutPlans.saveCoachNote('2026-11-19', 'Сократить объём');
+    await db.memories.save(
+      key: 'sleep',
+      category: 'health',
+      value: 'Спит с 1:00 до 8:00, легко просыпается.',
+    );
 
     final service = BackupService(db);
     final backup = await service.exportJson();
@@ -434,6 +441,7 @@ void main() {
     expect(await db.products.count(), 1);
     expect(await db.measurements.count(), 1);
     expect(await db.workoutPlans.coachNoteFor('2026-11-19'), 'Сократить объём');
+    expect((await db.memories.byKey('sleep'))?.value, contains('1:00'));
   });
 
   test('действия чата сохраняются и помечаются применёнными', () async {
@@ -455,6 +463,83 @@ void main() {
     await db.chat.markActionsApplied(message.id!);
     final updated = await db.chat.recent();
     expect(updated.single.actionsApplied, isTrue);
+  });
+
+  test('память тренера перезаписывается по ключу и очищается', () async {
+    final first = await db.memories.save(
+      key: 'Колено',
+      category: 'health',
+      value: 'Беречь колено: без прыжков.',
+      now: DateTime(2026, 11, 19, 9),
+    );
+    expect(first.key, 'колено');
+    expect(await db.memories.count(), 1);
+
+    final updated = await db.memories.save(
+      key: 'колено',
+      category: 'training',
+      value: 'Колено: без прыжков и глубоких приседаний.',
+      now: DateTime(2026, 11, 20, 9),
+    );
+    expect(updated.id, first.id);
+    expect(updated.category, CoachMemoryCategory.training);
+    expect(await db.memories.count(), 1);
+
+    final digest = await db.memories.digest();
+    expect(digest, contains('колено'));
+    expect(digest, contains('Тренировки'));
+    expect(digest, isNot(contains('Беречь колено')));
+
+    await db.memories.deleteByKey('колено');
+    expect(await db.memories.count(), 0);
+    expect(await db.memories.digest(), 'Память пуста.');
+  });
+
+  test('инструмент remember_fact пишет в память', () async {
+    final toolbox = CoachToolbox(db);
+    final result = await toolbox.run('remember_fact', {
+      'key': 'food_dislikes',
+      'category': 'food',
+      'value': 'Не любит творог и кефир.',
+    });
+    expect(result, contains('"saved":true'));
+
+    final memory = await db.memories.byKey('food_dislikes');
+    expect(memory?.value, 'Не любит творог и кефир.');
+    expect(memory?.category, CoachMemoryCategory.food);
+
+    final forgotten = await toolbox.run('forget_fact', {
+      'key': 'food_dislikes',
+    });
+    expect(forgotten, contains('"deleted":true'));
+    expect(await db.memories.count(), 0);
+  });
+
+  test('дневной контекст чата не берёт вчерашние сообщения', () async {
+    await db.chat.insert(
+      ChatMessage(
+        role: ChatRole.user,
+        content: 'Вчерашний вопрос',
+        createdAt: DateTime(2026, 11, 18, 23, 50),
+      ),
+    );
+    await db.chat.insert(
+      ChatMessage(
+        role: ChatRole.user,
+        content: 'Сегодняшний вопрос',
+        createdAt: DateTime(2026, 11, 19, 0, 10),
+      ),
+    );
+
+    final today = await db.chat.since(dayStart('2026-11-19'));
+    expect(today.length, 1);
+    expect(today.single.content, 'Сегодняшний вопрос');
+
+    final all = await db.chat.recent();
+    expect(all.length, 2);
+
+    await db.chat.clear();
+    expect(await db.chat.count(), 0);
   });
 
   test('агрегированная статистика и транзакция доступны', () async {

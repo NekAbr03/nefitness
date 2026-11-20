@@ -24,6 +24,19 @@ class ChatDao {
     return rows.reversed.map(ChatMessage.fromMap).toList(growable: false);
   }
 
+  /// Последние сообщения начиная с [from] — используется для дневного
+  /// контекста: вчерашняя переписка не уходит провайдеру.
+  Future<List<ChatMessage>> since(DateTime from, {int limit = 40}) async {
+    final rows = await _db.query(
+      Tables.chatMessages,
+      where: 'created_at >= ?',
+      whereArgs: [from.millisecondsSinceEpoch],
+      orderBy: 'created_at DESC, id DESC',
+      limit: limit,
+    );
+    return rows.reversed.map(ChatMessage.fromMap).toList(growable: false);
+  }
+
   Future<void> clear() async {
     await _db.delete(Tables.chatMessages);
   }

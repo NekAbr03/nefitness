@@ -13,7 +13,7 @@ class BackupService {
 
   final AppDatabase _db;
 
-  static const int formatVersion = 8;
+  static const int formatVersion = 9;
 
   /// Порядок важен для внешних ключей.
   static const List<String> _tables = [
@@ -32,6 +32,7 @@ class BackupService {
     Tables.workoutDayOverrides,
     Tables.chatMessages,
     Tables.coachNotes,
+    Tables.coachMemory,
     Tables.appSettings,
   ];
 
