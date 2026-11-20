@@ -86,8 +86,10 @@
   формат `.nefbackup`; пароль в Keystore, в файл не попадает.
 - Автобэкап раз в день при запуске, настройки провайдера/авто/retention.
 - Восстановление из списка файлов с подтверждением и инвалидацией экранов.
-- Google Drive: UI-заготовка и `BackupProvider.googleDrive`, но OAuth ещё не
-  подключён — нужен Web OAuth client ID и Android client (SHA-1).
+- **Google Drive**: OAuth-проект `neFitness` (`nefitness`), Drive API,
+  scope `drive.file`, Android + Web OAuth clients. Вход через
+  `google_sign_in`, файлы в папке `neFitness`, тот же формат и шифрование.
+  Подробности и client ID — `docs/GOOGLE_DRIVE.md`.
 - SHA-1 debug-ключа (текущая подпись release):
   `3A:B9:42:BA:9C:70:9D:F5:56:1C:59:16:71:C3:DD:C3:CF:7B:41:98`.
 
@@ -136,7 +138,7 @@
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → 78.9 МБ. Для телефона:
+- APK: `flutter build apk --release` → 79.4 МБ. Для телефона:
   `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi / Tailscale), Taildrop, ADB или
   GitHub Actions (`.github/workflows/android-apk.yml`). Подробно —
   `docs/APK_DELIVERY.md`.
@@ -153,11 +155,10 @@
 1. **Календарь Android** — сделано: чтение событий, кэш, контекст/инструмент
    тренера, создание события тренировки с напоминанием, настройки, локальные
    уведомления.
-2. **Облачные бэкапы**: WebDAV + шифрование сделаны. Остался Google Drive
-   (`drive.file`): нужен Web OAuth client ID + Android OAuth client с
-   SHA-1 `3A:B9:42:BA:9C:70:9D:F5:56:1C:59:16:71:C3:DD:C3:CF:7B:41:98`
-   и пакетом `com.nekabr.recomp`. После этого — вход, список/загрузка/
-   восстановление и автобэкап через Drive.
+2. **Облачные бэкапы**: WebDAV + шифрование сделаны. Google Drive подключён
+   через OAuth-проект `neFitness`; осталось проверить вход на телефоне и,
+   при необходимости, опубликовать OAuth-приложение (сейчас Testing).
+   Подробности — `docs/GOOGLE_DRIVE.md`.
 3. Больше двух программ (схема допускает id 1..8, UI — две).
 4. Графики КБЖУ/дефицита за период на «Прогрессе».
 5. Entire: обновить OpenCode CLI/Desktop или ждать фикс.

@@ -7,6 +7,7 @@ import '../db/app_database.dart';
 import 'backup_cipher.dart';
 import 'backup_service.dart';
 import 'cloud_credentials_store.dart';
+import 'google_drive_service.dart';
 import 'webdav_client.dart';
 
 class CloudBackupException implements Exception {
@@ -18,32 +19,39 @@ class CloudBackupException implements Exception {
   String toString() => message;
 }
 
-/// Облачные бэкапы: экспорт локальной базы, шифрование и WebDAV.
+/// Облачные бэкапы: экспорт локальной базы, шифрование, WebDAV и Drive.
 ///
-/// Google Drive подключается отдельным слоем OAuth; этот сервис не хранит
-/// токены доступа в SQLite.
+/// OAuth-токены Google Drive живут в памяти/Keystore, а не в SQLite.
 class CloudBackupService {
   CloudBackupService(
     this._db, {
     CloudCredentialsStore? credentials,
     BackupCipher cipher = const BackupCipher(),
+    GoogleDriveService? googleDrive,
   }) : _credentials = credentials ?? CloudCredentialsStore(),
-       _cipher = cipher;
+       _cipher = cipher,
+       _google = googleDrive ?? GoogleDriveService();
 
   final AppDatabase _db;
   final CloudCredentialsStore _credentials;
   final BackupCipher _cipher;
+  final GoogleDriveService _google;
 
   Future<List<CloudBackupFile>> list(BackupProvider provider) async {
     if (provider == BackupProvider.webdav) {
       return (await _webdav()).list();
     }
-    throw const CloudBackupException(
-      'Google Drive пока не подключён: нужен OAuth client ID.',
-    );
+    if (provider == BackupProvider.googleDrive) {
+      return _google.list(interactive: false);
+    }
+    return const [];
   }
 
-  Future<String> uploadNow(BackupProvider provider, {DateTime? now}) async {
+  Future<String> uploadNow(
+    BackupProvider provider, {
+    DateTime? now,
+    bool interactive = true,
+  }) async {
     if (provider == BackupProvider.none) {
       throw const CloudBackupException('Сначала выберите облако для бэкапа');
     }
@@ -68,10 +76,11 @@ class CloudBackupService {
       final client = await _webdav();
       await client.upload(name, bytes);
       await _prune(client, settings.backupKeep);
+    } else if (provider == BackupProvider.googleDrive) {
+      await _google.upload(name, bytes, interactive: interactive);
+      await _pruneGoogle(settings.backupKeep);
     } else {
-      throw const CloudBackupException(
-        'Google Drive пока не подключён: нужен OAuth client ID.',
-      );
+      throw const CloudBackupException('Неизвестный провайдер бэкапа');
     }
 
     await _db.settings.save(
@@ -91,13 +100,15 @@ class CloudBackupService {
     CloudBackupFile file, {
     String? password,
   }) async {
-    if (provider != BackupProvider.webdav) {
-      throw const CloudBackupException(
-        'Google Drive пока не подключён: нужен OAuth client ID.',
-      );
+    late final Uint8List bytes;
+    if (provider == BackupProvider.webdav) {
+      final client = await _webdav();
+      bytes = await client.download(file.name);
+    } else if (provider == BackupProvider.googleDrive) {
+      bytes = await _google.download(file, interactive: true);
+    } else {
+      throw const CloudBackupException('Облако не выбрано');
     }
-    final client = await _webdav();
-    final bytes = await client.download(file.name);
 
     Map<String, dynamic> payload;
     final decoded = jsonDecode(utf8.decode(bytes));
@@ -132,7 +143,11 @@ class CloudBackupService {
       return null;
     }
     try {
-      return await uploadNow(settings.backupProvider, now: stamp);
+      return await uploadNow(
+        settings.backupProvider,
+        now: stamp,
+        interactive: false,
+      );
     } catch (_) {
       return null;
     }
@@ -166,6 +181,24 @@ class CloudBackupService {
       }
     } catch (_) {
       // Старые файлы можно удалить позже; свежий бэкап уже загружен.
+    }
+  }
+
+  Future<void> _pruneGoogle(int keep) async {
+    final safeKeep = keep.clamp(1, 50).toInt();
+    try {
+      final files = await _google.list(interactive: false);
+      for (final file in files.skip(safeKeep)) {
+        final id = file.remoteId;
+        if (id == null || id.isEmpty) continue;
+        try {
+          await _google.delete(id, interactive: false);
+        } catch (_) {
+          // Не ломаем загрузку из-за неудачного удаления старого файла.
+        }
+      }
+    } catch (_) {
+      // Старые файлы можно удалить позже.
     }
   }
 

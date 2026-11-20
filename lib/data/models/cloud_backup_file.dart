@@ -4,11 +4,14 @@ import 'package:flutter/foundation.dart';
 @immutable
 class CloudBackupFile {
   const CloudBackupFile({
+    this.remoteId,
     required this.name,
     required this.size,
     this.modified,
   });
 
+  /// Идентификатор в облаке (для Google Drive). Для WebDAV не нужен.
+  final String? remoteId;
   final String name;
   final int size;
   final DateTime? modified;
@@ -22,10 +25,11 @@ class CloudBackupFile {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is CloudBackupFile &&
+          other.remoteId == remoteId &&
           other.name == name &&
           other.size == size &&
           other.modified == modified;
 
   @override
-  int get hashCode => Object.hash(name, size, modified);
+  int get hashCode => Object.hash(remoteId, name, size, modified);
 }

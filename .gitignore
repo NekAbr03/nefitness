@@ -46,5 +46,8 @@ app.*.map.json
 # Android build output
 android/build/
 
+# Local APK distribution
+/dist/
+
 # OpenCode plugin deps
 .opencode/node_modules/

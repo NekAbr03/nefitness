@@ -4,6 +4,7 @@ import '../data/models/cloud_backup_file.dart';
 import '../data/models/enums.dart';
 import '../data/services/cloud_backup_service.dart';
 import '../data/services/cloud_credentials_store.dart';
+import '../data/services/google_drive_service.dart';
 import '../data/services/webdav_client.dart';
 import 'app_providers.dart';
 import 'calendar_providers.dart';
@@ -19,6 +20,14 @@ final cloudCredentialsProvider = Provider<CloudCredentialsStore>(
   (ref) => CloudCredentialsStore(),
 );
 
+final googleDriveServiceProvider = Provider<GoogleDriveService>((ref) {
+  return GoogleDriveService();
+});
+
+final googleDriveConnectedProvider = FutureProvider<bool>((ref) {
+  return ref.watch(googleDriveServiceProvider).isConnected();
+});
+
 final webDavCredentialsProvider = FutureProvider<WebDavCredentials>((ref) {
   return ref.watch(cloudCredentialsProvider).readWebDav();
 });
@@ -31,6 +40,7 @@ final cloudBackupServiceProvider = Provider<CloudBackupService>((ref) {
   return CloudBackupService(
     ref.watch(appDatabaseProvider),
     credentials: ref.watch(cloudCredentialsProvider),
+    googleDrive: ref.watch(googleDriveServiceProvider),
   );
 });
 
@@ -99,6 +109,24 @@ class BackupActions {
     _ref.invalidate(encryptionPasswordProvider);
   }
 
+  Future<String> connectGoogleDrive() async {
+    final email = await _ref.read(googleDriveServiceProvider).connect();
+    await setProvider(BackupProvider.googleDrive);
+    _ref.invalidate(googleDriveConnectedProvider);
+    _ref.invalidate(backupFilesProvider);
+    return email;
+  }
+
+  Future<void> disconnectGoogleDrive() async {
+    await _ref.read(googleDriveServiceProvider).disconnect();
+    final settings = await _ref.read(settingsControllerProvider.future);
+    if (settings.backupProvider == BackupProvider.googleDrive) {
+      await setProvider(BackupProvider.none);
+    }
+    _ref.invalidate(googleDriveConnectedProvider);
+    _ref.invalidate(backupFilesProvider);
+  }
+
   Future<String> uploadNow() async {
     final settings = await _ref.read(settingsControllerProvider.future);
     final name = await _ref
@@ -149,6 +177,7 @@ class BackupActions {
   void _refreshFiles() {
     _ref.invalidate(backupFilesProvider);
     _ref.invalidate(databaseStatsProvider);
+    _ref.invalidate(googleDriveConnectedProvider);
   }
 }
 

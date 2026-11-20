@@ -136,6 +136,41 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     });
   }
 
+  Future<void> _connectGoogle() async {
+    await _run(() async {
+      final email = await ref.read(backupActionsProvider).connectGoogleDrive();
+      return 'Google Drive подключён: $email';
+    });
+  }
+
+  Future<void> _disconnectGoogle() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Отключить Google Drive?'),
+        content: const Text(
+          'Приложение забудет доступ к Drive. Созданные бэкапы останутся '
+          'в папке neFitness.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Отключить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _run(() async {
+      await ref.read(backupActionsProvider).disconnectGoogleDrive();
+      return 'Google Drive отключён';
+    });
+  }
+
   Future<void> _restore(CloudBackupFile file) async {
     String? password;
     if (file.name.endsWith('.nefbackup')) {
@@ -180,6 +215,8 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     final settings = ref.watch(settingsControllerProvider);
     final files = ref.watch(backupFilesProvider);
     final hasPassword = ref.watch(encryptionPasswordProvider).asData?.value;
+    final googleConnected =
+        ref.watch(googleDriveConnectedProvider).asData?.value ?? false;
     final settingsValue = settings.asData?.value;
 
     return Scaffold(
@@ -361,21 +398,67 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                             ),
                             Chip(
                               visualDensity: VisualDensity.compact,
-                              label: const Text('нужен OAuth'),
+                              avatar: Icon(
+                                googleConnected
+                                    ? Icons.check_circle
+                                    : Icons.link_off,
+                                size: 16,
+                              ),
+                              label: Text(
+                                googleConnected ? 'подключён' : 'не подключён',
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Для Google Drive нужен OAuth client ID типа Android '
-                          'для пакета com.nekabr.recomp и SHA-1 приложения. '
-                          'После этого появится вход в аккаунт и папка '
-                          'neFitness в Drive. WebDAV уже работает.',
+                          'Файлы лежат в папке neFitness на Моём диске. '
+                          'Доступ ограничен scope drive.file: приложение видит '
+                          'только созданные им бэкапы.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             height: 1.4,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        if (!googleConnected)
+                          FilledButton.icon(
+                            onPressed: _busy ? null : _connectGoogle,
+                            icon: _busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.login, size: 18),
+                            label: const Text('Подключить Google Drive'),
+                          )
+                        else ...[
+                          if (settingsValue.backupProvider !=
+                              BackupProvider.googleDrive)
+                            FilledButton.tonalIcon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _run(() async {
+                                      await ref
+                                          .read(backupActionsProvider)
+                                          .setProvider(
+                                            BackupProvider.googleDrive,
+                                          );
+                                      return 'Выбран Google Drive';
+                                    }),
+                              icon: const Icon(Icons.cloud_outlined, size: 18),
+                              label: const Text('Использовать Google Drive'),
+                            ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _disconnectGoogle,
+                            icon: const Icon(Icons.logout, size: 18),
+                            label: const Text('Отключить'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
