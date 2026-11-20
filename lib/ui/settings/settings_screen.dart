@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'dart:convert';
 
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -454,6 +456,41 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Не удалось экспортировать: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  /// Сохранение через системный SAF-пикер: без доступа ко всем файлам.
+  Future<void> _saveBackupToDevice() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _backupBusy = true);
+    try {
+      final data = await BackupService(
+        ref.read(appDatabaseProvider),
+      ).exportJson();
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .split('.')
+          .first;
+      final bytes = Uint8List.fromList(
+        utf8.encode(const JsonEncoder.withIndent('  ').convert(data)),
+      );
+      final uri = await FilePicker.saveFile(
+        dialogTitle: 'Сохранить бэкап neFitness',
+        fileName: 'nefitness-backup-$stamp.json',
+        bytes: bytes,
+        mimeType: 'application/json',
+      );
+      if (uri == null) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Бэкап сохранён в выбранную папку')),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Не удалось сохранить: $error')),
       );
     } finally {
       if (mounted) setState(() => _backupBusy = false);
@@ -950,19 +987,27 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
               FilledButton.tonalIcon(
                 onPressed: _backupBusy ? null : _exportBackup,
                 icon: const Icon(Icons.ios_share, size: 18),
-                label: const Text('Экспорт JSON'),
+                label: const Text('Поделиться JSON'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _backupBusy ? null : _saveBackupToDevice,
+                icon: const Icon(Icons.save_alt, size: 18),
+                label: const Text('Сохранить в память'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _backupBusy ? null : _importBackup,
                 icon: const Icon(Icons.file_download_outlined, size: 18),
-                label: const Text('Импорт JSON'),
+                label: const Text('Загрузить из памяти'),
               ),
               const SizedBox(height: 10),
               Text(
                 'Совет: резервную копию можно отправить своему тренеру или ИИ — '
                 'обсудить питание, сон, тренировки и динамику. Для '
-                'восстановления после сбоя используйте облачный бэкап.',
+                'восстановления после сбоя используйте облачный бэкап. '
+                'Доступ ко всем файлам не запрашивается — Android даёт выбрать '
+                'папку или файл через системный picker.',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   height: 1.4,
