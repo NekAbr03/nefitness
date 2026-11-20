@@ -153,6 +153,7 @@ const EntirePlugin: Plugin = async ({ directory }) => {
       await new Promise<void>((resolve) => {
         const proc = spawn(cmd, args, {
           cwd: directory,
+          windowsHide: true,
           stdio: ["pipe", "ignore", "ignore"],
         })
         proc.on("error", () => resolve())
@@ -177,6 +178,7 @@ const EntirePlugin: Plugin = async ({ directory }) => {
       spawnSync(cmd, args, {
         cwd: directory,
         input: json + "\n",
+        windowsHide: true,
         stdio: ["pipe", "ignore", "ignore"],
       })
     } catch {
@@ -196,6 +198,7 @@ const EntirePlugin: Plugin = async ({ directory }) => {
         cwd: directory,
         input: json + "\n",
         encoding: "utf8",
+        windowsHide: true,
         stdio: ["pipe", "pipe", "ignore"],
       })
       const out = typeof proc.stdout === "string" ? proc.stdout : ""
@@ -743,7 +746,7 @@ async function entireSetup(ctx: any) {
     return new Promise<string>((resolve) => {
       try {
         const [cmd, ...args] = hookCmd(hookName)
-        const proc = spawn(cmd, args, { cwd: directory, env: hookEnv, stdio: ["pipe", "pipe", "ignore"] })
+        const proc = spawn(cmd, args, { cwd: directory, env: hookEnv, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] })
         let out = ""
         const timer = setTimeout(() => {
           try { proc.kill() } catch {}
@@ -777,7 +780,7 @@ async function entireSetup(ctx: any) {
           const wait = `for p in ${pids.join(" ")}; do i=0; while kill -0 $p 2>/dev/null && [ $i -lt ${v2DetachedWaitPolls} ]; do sleep 0.1; i=$((i+1)); done; done`
           args = ["-c", `${wait}; ${args[1]}`]
         }
-        const proc = spawn(cmd, args, { cwd: directory, env: hookEnv, stdio: ["pipe", "ignore", "ignore"], detached: true })
+        const proc = spawn(cmd, args, { cwd: directory, env: hookEnv, windowsHide: true, stdio: ["pipe", "ignore", "ignore"], detached: true })
         entry.pid = proc.pid
         proc.on("error", () => resolve())
         proc.on("close", () => resolve())
