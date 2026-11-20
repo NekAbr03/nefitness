@@ -19,7 +19,6 @@ import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -73,7 +72,6 @@ class NeFitnessGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val kcal = prefs.getString("nefitness_kcal", null) ?: "— ккал"
-        val percent = prefs.getInt("nefitness_kcal_percent", 0).coerceIn(0, 100)
         val stats = prefs.getString("nefitness_stats", null) ?: "Шаги — · Вода —"
         val workout = prefs.getString("nefitness_workout", null) ?: "Тренировка: —"
 
@@ -81,7 +79,6 @@ class NeFitnessGlanceWidget : GlanceAppWidget() {
             GlanceTheme {
                 WidgetContent(
                     kcal = kcal,
-                    percent = percent,
                     stats = stats,
                     workout = workout,
                 )
@@ -97,7 +94,6 @@ class NeFitnessGlanceWidget : GlanceAppWidget() {
 @Composable
 private fun WidgetContent(
     kcal: String,
-    percent: Int,
     stats: String,
     workout: String,
 ) {
@@ -118,12 +114,10 @@ private fun WidgetContent(
         height < 300.dp -> 30.sp
         else -> 32.sp
     }
-    val buttonHeight = when {
-        micro -> 46.dp
-        height < 230.dp -> 48.dp
-        height < 265.dp -> 48.dp
-        else -> 54.dp
-    }
+    // Кнопки занимают чуть меньше половины высоты и не раздуваются на весь
+    // виджет; лишнее место равномерно уходит в отступ над ними.
+    val buttonHeight = (height * 0.44f).coerceIn(52.dp, 96.dp)
+
 
     val openApp = appAction(context)
     val addFood = appAction(context, ACTION_ADD_FOOD)
@@ -146,6 +140,9 @@ private fun WidgetContent(
         } else {
             HeaderPill(compact = buttonsCompact, onClick = openApp)
 
+            // Текст центрируется в свободном месте между пилюлей и кнопками.
+            Spacer(GlanceModifier.defaultWeight())
+
             Text(
                 text = kcal,
                 style = TextStyle(
@@ -154,19 +151,6 @@ private fun WidgetContent(
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
-                modifier = GlanceModifier.padding(top = if (buttonsCompact) 4.dp else 6.dp),
-            )
-
-            Spacer(GlanceModifier.height(if (buttonsCompact) 4.dp else 6.dp))
-
-            LinearProgressIndicator(
-                progress = percent / 100f,
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .height(if (height < 230.dp) 4.dp else 6.dp)
-                    .cornerRadius(2.dp),
-                color = colors.primary,
-                backgroundColor = colors.surfaceVariant,
             )
         }
 
@@ -196,7 +180,7 @@ private fun WidgetContent(
         }
 
         Spacer(GlanceModifier.defaultWeight())
-        Spacer(GlanceModifier.height(if (buttonsCompact) 4.dp else 6.dp))
+        Spacer(GlanceModifier.height(6.dp))
 
         Row(
             modifier = GlanceModifier
@@ -310,28 +294,28 @@ private fun androidx.glance.layout.RowScope.WidgetAction(
         modifier = GlanceModifier
             .defaultWeight()
             .fillMaxHeight()
-            .background(colors.surfaceVariant)
-            .cornerRadius(18.dp)
+            .background(colors.secondaryContainer)
+            .cornerRadius(if (compact) 18.dp else 22.dp)
             .clickable(action)
-            .padding(horizontal = 4.dp, vertical = if (compact) 2.dp else 3.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(icon),
             contentDescription = null,
-            modifier = GlanceModifier.size(if (compact) 18.dp else 22.dp),
-            colorFilter = ColorFilter.tint(colors.onSurface),
+            modifier = GlanceModifier.size(if (compact) 24.dp else 28.dp),
+            colorFilter = ColorFilter.tint(colors.onSecondaryContainer),
         )
         Text(
             text = label,
             style = TextStyle(
-                color = colors.onSurface,
-                fontSize = if (compact) 9.sp else 10.sp,
+                color = colors.onSecondaryContainer,
+                fontSize = if (compact) 10.sp else 11.sp,
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
-            modifier = GlanceModifier.padding(top = if (compact) 2.dp else 3.dp),
+            modifier = GlanceModifier.padding(top = 6.dp),
         )
     }
 }

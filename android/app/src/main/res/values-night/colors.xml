@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_bg">#1E0A2A</color>
     <color name="widget_header">#4A1B5E</color>
@@ -7,6 +7,4 @@
     <color name="widget_secondary">#C9B3D9</color>
     <color name="widget_button_bg">#3B2148</color>
     <color name="widget_on_button">#EADDFF</color>
-    <color name="widget_accent">#D0BCFF</color>
-    <color name="widget_track">#4A3A55</color>
 </resources>
