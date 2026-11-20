@@ -538,12 +538,18 @@ void main() {
           calendarName: 'Личный',
           trainingRemindersEnabled: true,
           trainingReminderMinutes: 30,
+          backupProvider: BackupProvider.webdav,
+          backupAuto: true,
+          backupKeep: 14,
         ),
       );
       final loaded = await db.settings.get();
       expect(loaded?.calendarEnabled, isTrue);
       expect(loaded?.calendarId, '42');
       expect(loaded?.trainingReminderMinutes, 30);
+      expect(loaded?.backupProvider, BackupProvider.webdav);
+      expect(loaded?.backupAuto, isTrue);
+      expect(loaded?.backupKeep, 14);
 
       final now = DateTime.now();
       final start = DateTime(now.year, now.month, now.day, 15);

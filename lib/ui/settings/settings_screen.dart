@@ -23,8 +23,10 @@ import '../../providers/memory_providers.dart';
 import '../../providers/workout_providers.dart';
 import '../../providers/schedule_providers.dart';
 import '../../providers/settings_providers.dart';
+import '../common/format.dart';
 import '../coach/coach_memory_screen.dart';
 import '../schedule/schedule_import_sheet.dart';
+import 'backup_settings_screen.dart';
 import 'calendar_settings_screen.dart';
 import 'model_picker_sheet.dart';
 import 'provider_picker_sheet.dart';
@@ -905,6 +907,65 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onPressed: _backupBusy ? null : _importBackup,
                 icon: const Icon(Icons.file_download_outlined, size: 18),
                 label: const Text('Импорт JSON'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Облачный бэкап',
+          subtitle:
+              'Копия базы в WebDAV или Google Drive. JSON можно зашифровать '
+              'паролем; API-ключ и пароли в файл не попадают.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    widget.settings.backupProvider == BackupProvider.none
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_done_outlined,
+                    size: 20,
+                    color: widget.settings.backupProvider == BackupProvider.none
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.settings.backupProvider.label,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          widget.settings.backupLastAt == null
+                              ? 'Бэкапов ещё не было'
+                              : 'Последний: '
+                                    '${formatShortDay(widget.settings.backupLastAt!)}, '
+                                    '${formatClock(widget.settings.backupLastAt!)}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BackupSettingsScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.cloud_outlined, size: 18),
+                label: const Text('Настроить бэкап'),
               ),
             ],
           ),

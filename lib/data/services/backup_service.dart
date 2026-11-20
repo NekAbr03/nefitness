@@ -13,7 +13,7 @@ class BackupService {
 
   final AppDatabase _db;
 
-  static const int formatVersion = 10;
+  static const int formatVersion = 11;
 
   /// Порядок важен для внешних ключей.
   static const List<String> _tables = [

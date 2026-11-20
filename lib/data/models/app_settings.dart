@@ -26,6 +26,10 @@ class AppSettings {
     this.calendarLastSyncAt,
     this.trainingRemindersEnabled = true,
     this.trainingReminderMinutes = 60,
+    this.backupProvider = BackupProvider.none,
+    this.backupAuto = false,
+    this.backupLastAt,
+    this.backupKeep = 7,
     required this.updatedAt,
   });
 
@@ -73,6 +77,12 @@ class AppSettings {
   final bool trainingRemindersEnabled;
   final int trainingReminderMinutes;
 
+  /// Облачный бэкап: провайдер, автозапуск и последняя успешная загрузка.
+  final BackupProvider backupProvider;
+  final bool backupAuto;
+  final DateTime? backupLastAt;
+  final int backupKeep;
+
   final DateTime updatedAt;
 
   /// Провайдер настроен настолько, что запрос имеет смысл отправлять.
@@ -118,6 +128,10 @@ class AppSettings {
     Object? calendarLastSyncAt = _unset,
     bool? trainingRemindersEnabled,
     int? trainingReminderMinutes,
+    BackupProvider? backupProvider,
+    bool? backupAuto,
+    Object? backupLastAt = _unset,
+    int? backupKeep,
     DateTime? updatedAt,
   }) {
     return AppSettings(
@@ -147,6 +161,12 @@ class AppSettings {
           trainingRemindersEnabled ?? this.trainingRemindersEnabled,
       trainingReminderMinutes:
           trainingReminderMinutes ?? this.trainingReminderMinutes,
+      backupProvider: backupProvider ?? this.backupProvider,
+      backupAuto: backupAuto ?? this.backupAuto,
+      backupLastAt: identical(backupLastAt, _unset)
+          ? this.backupLastAt
+          : backupLastAt as DateTime?,
+      backupKeep: backupKeep ?? this.backupKeep,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -166,6 +186,10 @@ class AppSettings {
     'calendar_last_sync_at': dateToMsOrNull(calendarLastSyncAt),
     'training_reminders_enabled': boolToInt(trainingRemindersEnabled),
     'training_reminder_minutes': trainingReminderMinutes,
+    'backup_provider': backupProvider.code,
+    'backup_auto': boolToInt(backupAuto),
+    'backup_last_at': dateToMsOrNull(backupLastAt),
+    'backup_keep': backupKeep,
     'updated_at': dateToMs(updatedAt),
   };
 
@@ -198,6 +222,12 @@ class AppSettings {
         map['training_reminder_minutes'],
         60,
       ).clamp(0, 240).toInt(),
+      backupProvider: BackupProvider.fromCode(
+        stringOrNull(map['backup_provider']),
+      ),
+      backupAuto: boolFrom(map['backup_auto']),
+      backupLastAt: dateOrNull(map['backup_last_at']),
+      backupKeep: intOr(map['backup_keep'], 7).clamp(1, 50).toInt(),
       updatedAt: dateOrNull(map['updated_at']) ?? DateTime.now(),
     );
   }
@@ -224,6 +254,10 @@ class AppSettings {
           other.calendarLastSyncAt == calendarLastSyncAt &&
           other.trainingRemindersEnabled == trainingRemindersEnabled &&
           other.trainingReminderMinutes == trainingReminderMinutes &&
+          other.backupProvider == backupProvider &&
+          other.backupAuto == backupAuto &&
+          other.backupLastAt == backupLastAt &&
+          other.backupKeep == backupKeep &&
           other.updatedAt == updatedAt;
 
   @override
@@ -241,6 +275,10 @@ class AppSettings {
     calendarLastSyncAt,
     trainingRemindersEnabled,
     trainingReminderMinutes,
+    backupProvider,
+    backupAuto,
+    backupLastAt,
+    backupKeep,
     updatedAt,
   );
 }

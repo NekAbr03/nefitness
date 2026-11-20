@@ -522,3 +522,21 @@ Future<void> upgradeToV10(DatabaseExecutor db) async {
     await db.execute(statement);
   }
 }
+
+/// DDL версии 11: облачные бэкапы (WebDAV/Google Drive).
+const List<String> kSchemaV11 = <String>[
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN backup_provider TEXT NOT NULL DEFAULT 'none'",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN backup_auto INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN backup_last_at INTEGER",
+  "ALTER TABLE ${Tables.appSettings} "
+      "ADD COLUMN backup_keep INTEGER NOT NULL DEFAULT 7",
+];
+
+Future<void> upgradeToV11(DatabaseExecutor db) async {
+  for (final statement in kSchemaV11) {
+    await db.execute(statement);
+  }
+}

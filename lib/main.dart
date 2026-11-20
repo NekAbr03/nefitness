@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'data/db/app_database.dart';
+import 'data/services/cloud_backup_service.dart';
 import 'data/services/training_notification_service.dart';
 import 'providers/app_providers.dart';
 
@@ -24,6 +27,7 @@ Future<void> main() async {
         child: const RecompApp(),
       ),
     );
+    unawaited(CloudBackupService(database).autoBackupIfDue());
   } catch (error, stackTrace) {
     debugPrint('Не удалось открыть локальную базу: $error\n$stackTrace');
     runApp(BootstrapFailureApp(error: error));

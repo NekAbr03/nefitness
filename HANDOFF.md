@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **63**, `flutter analyze` чисто.
+- Тесты: **65**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -78,6 +78,19 @@
 - Разрешения: `READ_CALENDAR`, `WRITE_CALENDAR`, `POST_NOTIFICATIONS`,
   `RECEIVE_BOOT_COMPLETED`; desugaring в `build.gradle.kts`.
 
+**Облачный бэкап**
+- WebDAV (Яндекс.Диск, Nextcloud, Synology, ownCloud): реквизиты в
+  Android Keystore, PROPFIND-список, PUT/GET/DELETE, автосоздание папки
+  (MKCOL), хранение последних N файлов.
+- JSON можно шифровать паролем: AES-256-GCM + PBKDF2-SHA256 (120k итераций),
+  формат `.nefbackup`; пароль в Keystore, в файл не попадает.
+- Автобэкап раз в день при запуске, настройки провайдера/авто/retention.
+- Восстановление из списка файлов с подтверждением и инвалидацией экранов.
+- Google Drive: UI-заготовка и `BackupProvider.googleDrive`, но OAuth ещё не
+  подключён — нужен Web OAuth client ID и Android client (SHA-1).
+- SHA-1 debug-ключа (текущая подпись release):
+  `3A:B9:42:BA:9C:70:9D:F5:56:1C:59:16:71:C3:DD:C3:CF:7B:41:98`.
+
 **Настройки**
 - 18 провайдеров с официальными Base URL (Google Gemini, OpenAI, DeepSeek,
   Mistral, xAI, Together, Fireworks, Perplexity, Cohere, Cerebras, SambaNova,
@@ -100,19 +113,21 @@
   `design/tokens.json`, `design/README.md` (импорт в Figma через SVG +
   Tokens Studio).
 
-## База (schema v10)
+## База (schema v11)
 
 `user_profile`, `measurements`, `food_products`, `food_entries`, `health_days`
 (+workout_count/minutes), `workout_sessions`, `exercise_logs`, `app_settings`
-(+work hours/pattern, calendar settings), `work_schedule`, `chat_messages`
-(+actions_json/applied), `exercise_catalog`, `workout_plan_items`,
-`workout_calendar`, `workout_programs`, `workout_day_overrides`, `coach_notes`,
-`coach_memory`, `calendar_events`.
+(+work hours/pattern, calendar settings, backup settings), `work_schedule`,
+`chat_messages` (+actions_json/applied), `exercise_catalog`,
+`workout_plan_items`, `workout_calendar`, `workout_programs`,
+`workout_day_overrides`, `coach_notes`, `coach_memory`, `calendar_events`.
 `coach_memory`: `id`, `key UNIQUE`, `category`, `value`, `source`,
 `created_at`, `updated_at`; индекс по `updated_at`.
 `calendar_events`: `event_id`, `calendar_id`, `calendar_name`, `title`,
 `start_at`, `end_at`, `all_day`, `location`, `description`, `availability`,
 `synced_at`; индекс по `start_at`.
+Настройки бэкапа: `backup_provider`, `backup_auto`, `backup_last_at`,
+`backup_keep`.
 
 Важно:
 - Android `execSQL` выполняет один statement за вызов — все сиды разбиты.
@@ -121,7 +136,7 @@
 
 ## Инфраструктура
 
-- APK: `flutter build apk --release` → 77.9 МБ. Для телефона:
+- APK: `flutter build apk --release` → 78.9 МБ. Для телефона:
   `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi / Tailscale), Taildrop, ADB или
   GitHub Actions (`.github/workflows/android-apk.yml`). Подробно —
   `docs/APK_DELIVERY.md`.
@@ -138,9 +153,11 @@
 1. **Календарь Android** — сделано: чтение событий, кэш, контекст/инструмент
    тренера, создание события тренировки с напоминанием, настройки, локальные
    уведомления.
-2. **Облачные бэкапы**: WebDAV и Google Drive (`drive.file`), шифрование
-   JSON паролем, автобэкап по расписанию. Пользователь выбрал оба сервиса.
-   Для Google Drive нужен OAuth client ID (Android) + SHA-1 приложения.
+2. **Облачные бэкапы**: WebDAV + шифрование сделаны. Остался Google Drive
+   (`drive.file`): нужен Web OAuth client ID + Android OAuth client с
+   SHA-1 `3A:B9:42:BA:9C:70:9D:F5:56:1C:59:16:71:C3:DD:C3:CF:7B:41:98`
+   и пакетом `com.nekabr.recomp`. После этого — вход, список/загрузка/
+   восстановление и автобэкап через Drive.
 3. Больше двух программ (схема допускает id 1..8, UI — две).
 4. Графики КБЖУ/дефицита за период на «Прогрессе».
 5. Entire: обновить OpenCode CLI/Desktop или ждать фикс.

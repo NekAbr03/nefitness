@@ -204,3 +204,22 @@ enum ExerciseKind {
     return ExerciseKind.reps;
   }
 }
+
+/// Куда отправлять облачные бэкапы.
+enum BackupProvider {
+  none('none', 'Не подключено'),
+  webdav('webdav', 'WebDAV'),
+  googleDrive('google_drive', 'Google Drive');
+
+  const BackupProvider(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static BackupProvider fromCode(String? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return BackupProvider.none;
+  }
+}

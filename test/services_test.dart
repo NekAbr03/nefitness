@@ -11,8 +11,10 @@ import 'package:ne_fitness/data/models/nutrition_facts.dart';
 import 'package:ne_fitness/data/models/parsed_meal.dart';
 import 'package:ne_fitness/data/models/parsed_workout_plan.dart';
 import 'package:ne_fitness/data/services/ai_food_parser.dart';
+import 'package:ne_fitness/data/services/backup_cipher.dart';
 import 'package:ne_fitness/data/services/open_food_facts_service.dart';
 import 'package:ne_fitness/data/services/provider_discovery_service.dart';
+import 'package:ne_fitness/data/services/webdav_client.dart';
 
 void main() {
   group('AI-парсер', () {
@@ -829,7 +831,6 @@ void main() {
       baseUrl: 'https://example.test/v1',
       textModelId: 'coach-model',
     );
-
     ChatMessage userMessage() => ChatMessage(
       role: ChatRole.user,
       content: 'Покажи мои замеры',
@@ -945,6 +946,68 @@ void main() {
 
       expect(calls, 2);
       expect(reply.text, contains('без инструментов'));
+    });
+  });
+
+  group('Облачный бэкап', () {
+    test('шифрует и расшифровывает JSON паролем', () async {
+      const cipher = BackupCipher();
+      final source = {
+        'app': 'neFitness',
+        'formatVersion': 11,
+        'tables': {
+          'coach_memory': [
+            {'key': 'knee', 'value': 'беречь колено'},
+          ],
+        },
+      };
+
+      final bytes = await cipher.encrypt(source, 'correct horse battery');
+      expect(utf8.decode(bytes), contains('nefitness-encrypted'));
+      expect(utf8.decode(bytes), isNot(contains('колено')));
+
+      final restored = await cipher.decrypt(bytes, 'correct horse battery');
+      expect(restored['app'], 'neFitness');
+      expect(restored['tables'], isA<Map>());
+
+      await expectLater(
+        cipher.decrypt(bytes, 'wrong'),
+        throwsA(isA<BackupCipherException>()),
+      );
+    });
+
+    test('WebDAV читает список файлов из PROPFIND', () async {
+      final client = MockClient((request) async {
+        expect(request.method, 'PROPFIND');
+        expect(request.headers['Authorization'], startsWith('Basic '));
+        return http.Response('''<?xml version="1.0" encoding="utf-8"?>
+          <d:multistatus xmlns:d="DAV:">
+            <d:response>
+              <d:href>/nefitness/</d:href>
+              <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat>
+            </d:response>
+            <d:response>
+              <d:href>/nefitness/nefitness-backup-20261120-120000.nefbackup</d:href>
+              <d:propstat><d:prop>
+                <d:getcontentlength>2048</d:getcontentlength>
+                <d:getlastmodified>Fri, 20 Nov 2026 12:00:00 GMT</d:getlastmodified>
+                <d:resourcetype/>
+              </d:prop></d:propstat>
+            </d:response>
+          </d:multistatus>''', 207);
+      });
+
+      final files = await WebDavClient(
+        baseUrl: 'https://dav.example.test/nefitness/',
+        username: 'user',
+        password: 'pass',
+        client: client,
+      ).list();
+
+      expect(files.length, 1);
+      expect(files.single.name, contains('nefitness-backup'));
+      expect(files.single.size, 2048);
+      expect(files.single.modified?.year, 2026);
     });
   });
 }
