@@ -55,7 +55,11 @@ class GoogleDriveService {
     }
     try {
       final account = await GoogleSignIn.instance.authenticate();
-      final auth = await account.authorizationClient.authorizeScopes([_scope]);
+      // Если доступ к drive.file уже выдан, Google отдаёт токен без окна.
+      // Старый экран авторизации появится только при первом согласии.
+      final auth =
+          await account.authorizationClient.authorizationForScopes([_scope]) ??
+          await account.authorizationClient.authorizeScopes([_scope]);
       _lastToken = auth.accessToken;
       return account.email;
     } on GoogleSignInException catch (error) {
