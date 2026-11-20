@@ -4,36 +4,62 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
-    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="12dp">
 
-    <TextView
-        android:id="@+id/widget_title"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:text="neFitness · сегодня"
-        android:textColor="@color/widget_secondary"
-        android:textSize="12sp" />
+        android:layout_height="42dp"
+        android:background="@drawable/widget_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="13dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_spark"
+            android:tint="@color/widget_on_header" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="neFitness"
+            android:textColor="@color/widget_on_header"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="сегодня"
+            android:textColor="@color/widget_on_header"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_kcal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
+        android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:text="— / — ккал"
+        android:text="0 / 1293 ккал"
         android:textColor="@color/widget_text"
-        android:textSize="22sp"
-        android:textStyle="bold" />
+        android:textSize="32sp" />
 
     <ProgressBar
         android:id="@+id/widget_kcal_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="6dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:max="100"
         android:progress="0"
         android:progressBackgroundTint="@color/widget_track"
@@ -45,59 +71,81 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:maxLines="1"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:text="Шаги — · Вода —"
-        android:textColor="@color/widget_text"
-        android:textSize="14sp" />
+        android:textColor="@color/widget_secondary"
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/widget_workout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:text="Тренировка: —"
         android:textColor="@color/widget_secondary"
         android:textSize="12sp" />
 
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_height="56dp"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/widget_action_food"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:background="@drawable/widget_button"
+            android:drawableTop="@drawable/ic_shortcut_food"
+            android:drawablePadding="4dp"
+            android:drawableTint="@color/widget_on_button"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="Еда"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textColor="@color/widget_on_button"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_action_workout"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:background="@drawable/widget_button"
+            android:drawableTop="@drawable/ic_shortcut_workout"
+            android:drawablePadding="4dp"
+            android:drawableTint="@color/widget_on_button"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="Тренировка"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textColor="@color/widget_on_button"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_action_advice"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
             android:layout_weight="1"
             android:background="@drawable/widget_button"
+            android:drawableTop="@drawable/ic_shortcut_advice"
+            android:drawablePadding="4dp"
+            android:drawableTint="@color/widget_on_button"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="Совет"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textColor="@color/widget_on_button"
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
