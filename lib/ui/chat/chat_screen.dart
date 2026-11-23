@@ -199,12 +199,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // Плавающая навигация перекрывает низ экрана (extendBody), поэтому
     // нижний блок поднимаем на её высоту. При открытой клавиатуре навигация
     // уже перекрыта — отступаем только на клавиатуру.
-    // viewInsets внутри Scaffold уже срезаны (тело поднято над клавиатурой),
-    // поэтому берём inset напрямую у FlutterView.
-    final keyboardInset = MediaQueryData.fromView(
-      View.of(context),
-    ).viewInsets.bottom;
-    final bottomInset = keyboardInset > 0 ? 8.0 : 78.0;
+    // При adjustResize окно уменьшается, а viewInsets приходит нулевым.
+    // Поэтому клавиатура определяется либо по inset, либо по разнице высот
+    // окна и физического дисплея (статус-бар и навбар дают не больше ~80dp).
+    final media = MediaQuery.of(context);
+    final view = View.of(context);
+    final viewInset = MediaQueryData.fromView(view).viewInsets.bottom;
+    final displayHeight = view.display.size.height / view.devicePixelRatio;
+    final keyboardOpen =
+        viewInset > 0 || displayHeight - media.size.height > 150;
+    final bottomInset = keyboardOpen ? 8.0 : 78.0;
 
     return Scaffold(
       appBar: AppBar(
