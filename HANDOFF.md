@@ -227,6 +227,8 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
   убран лишний `mcp.servers`. Entire 0.13.4 умеет OpenCode 2 и вызывает
   `opencode session export`. Проверено: `entire session attach --agent opencode`
   собрал чекпоинт из 109 ходов и добавил `Entire-Checkpoint` в коммит.
+  Живой сессии после ручного attach прописался `worktree_path` в
+  `.git/entire-sessions/<id>.json` — без него трейлеры не добавлялись.
   История до плагина не импортирована. `entire doctor` может ругаться на
   «hooks out of date» из-за локального Windows-патча — это ожидаемо.
 - Глобальный `~/.config/opencode/opencode.json` исправлен (лишний
