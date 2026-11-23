@@ -225,8 +225,9 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
   десктопа **v2.4.1** (старый сохранён как
   `~/.opencode/bin/opencode-v1.18.23.exe.bak`), в `~/.config/opencode/opencode.jsonc`
   убран лишний `mcp.servers`. Entire 0.13.4 умеет OpenCode 2 и вызывает
-  `opencode session export`. Проверено: `entire session attach --agent opencode`
-  собрал чекпоинт из 109 ходов и добавил `Entire-Checkpoint` в коммит.
+  `opencode session export`. Проверено на живом коммите `93660ad`: трейлер
+  `Entire-Checkpoint` добавлен автоматически, post-commit сконденсировал
+  109 ходов (первый раз ~34 с из-за redaction всей истории; дальше быстрее).
   Живой сессии после ручного attach прописался `worktree_path` в
   `.git/entire-sessions/<id>.json` — без него трейлеры не добавлялись.
   История до плагина не импортирована. `entire doctor` может ругаться на
