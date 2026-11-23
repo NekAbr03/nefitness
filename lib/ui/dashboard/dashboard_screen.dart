@@ -125,7 +125,7 @@ class DashboardScreen extends ConsumerWidget {
     final day = ref.watch(selectedDayProvider);
     final isToday = day == todayKey();
     final dashboard = ref.watch(dashboardProvider);
-    final schedule = ref.watch(effectiveWorkDayProvider(day)).asData?.value;
+    final schedule = ref.watch(effectiveWorkDayProvider(day)).value;
     final entries =
         ref.watch(todayEntriesProvider).asData?.value ?? const <FoodEntry>[];
     final quickProducts =

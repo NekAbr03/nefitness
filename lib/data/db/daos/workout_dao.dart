@@ -5,7 +5,7 @@ import '../../models/exercise_log.dart';
 import '../../models/workout_session.dart';
 import '../tables.dart';
 
-/// РўСЂРµРЅРёСЂРѕРІРєРё: СЃРµСЃСЃРёСЏ РЅР° РїР°СЂСѓ (РґРµРЅСЊ, РЅРѕРјРµСЂ РїСЂРѕРіСЂР°РјРјС‹) Рё РїРѕРґС…РѕРґС‹ Рє РЅРµР№.
+/// Тренировки: сессия на пару (день, номер программы) и подходы к ней.
 class WorkoutDao {
   WorkoutDao(this._db);
 
@@ -22,7 +22,7 @@ class WorkoutDao {
     return WorkoutSession.fromMap(rows.first);
   }
 
-  /// РћС‚РєСЂС‹РІР°РµС‚ СЃРµСЃСЃРёСЋ РґРЅСЏ РёР»Рё РІРѕР·РІСЂР°С‰Р°РµС‚ СѓР¶Рµ РЅР°С‡Р°С‚СѓСЋ.
+  /// Открывает сессию дня или возвращает уже начатую.
   Future<WorkoutSession> startSession({
     required int programDay,
     String? day,
@@ -70,8 +70,8 @@ class WorkoutDao {
     return rows.map(ExerciseLog.fromMap).toList(growable: false);
   }
 
-  /// РџРѕР»РЅРѕСЃС‚СЊСЋ Р·Р°РјРµРЅСЏРµС‚ РЅР°Р±РѕСЂ РїРѕРґС…РѕРґРѕРІ СЃРµСЃСЃРёРё вЂ” С‚Р°Рє С‡РµРє-Р»РёСЃС‚ СЃРѕС…СЂР°РЅСЏРµС‚СЃСЏ
-  /// РѕРґРЅРёРј РІС‹Р·РѕРІРѕРј, Р±РµР· РѕС‚СЃР»РµР¶РёРІР°РЅРёСЏ id РєР°Р¶РґРѕР№ СЃС‚СЂРѕРєРё.
+  /// Полностью заменяет набор подходов сессии — так чек-лист сохраняется
+  /// одним вызовом, без отслеживания id каждой строки.
   Future<void> replaceLogs(int sessionId, Iterable<ExerciseLog> logs) async {
     final pending = logs.toList(growable: false);
     await _db.transaction((txn) async {
@@ -107,8 +107,8 @@ class WorkoutDao {
     return rows.map(WorkoutSession.fromMap).toList(growable: false);
   }
 
-  /// РџСЂРµРґС‹РґСѓС‰Р°СЏ Р·Р°РІРµСЂС€С‘РЅРЅР°СЏ СЃРµСЃСЃРёСЏ С‚РѕР№ Р¶Рµ РїСЂРѕРіСЂР°РјРјС‹ вЂ” С‡С‚РѕР±С‹ РїРѕРєР°Р·Р°С‚СЊ
-  /// РїСЂРѕРіСЂРµСЃСЃ РїРѕ РїРѕРІС‚РѕСЂР°Рј Рё СѓРґРµСЂР¶Р°РЅРёСЏРј.
+  /// Предыдущая завершённая сессия той же программы — чтобы показать
+  /// прогресс по повторам и удержаниям.
   Future<WorkoutSession?> previousFinished(
     int programDay,
     String beforeDay,
@@ -138,6 +138,17 @@ class WorkoutDao {
   Future<bool> isCompleted(String day, int programDay) async {
     final session = await sessionForDay(day, programDay);
     return session?.isFinished ?? false;
+  }
+
+  /// Завершённые сессии за диапазон: ключи `day|program_day`.
+  Future<Set<String>> completedSessionKeys(String from, String to) async {
+    final rows = await _db.query(
+      Tables.workoutSessions,
+      columns: ['day', 'program_day'],
+      where: 'day BETWEEN ? AND ? AND finished_at IS NOT NULL',
+      whereArgs: [from, to],
+    );
+    return {for (final row in rows) '${row['day']}|${row['program_day']}'};
   }
 
   /// Ручная отметка «выполнено» без прохождения сессии.

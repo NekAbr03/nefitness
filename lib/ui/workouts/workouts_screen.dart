@@ -48,7 +48,7 @@ class WorkoutsScreen extends ConsumerWidget {
         .watch(weekWorkoutCompletionProvider(dayKey(selectedMonday)))
         .asData
         ?.value;
-    final workDay = ref.watch(effectiveWorkDayProvider(day)).asData?.value;
+    final workDay = ref.watch(effectiveWorkDayProvider(day)).value;
     final workType = workDay?.type;
     final week = ref.watch(workoutWeekProvider).asData?.value ?? const [];
     final selected = ref.watch(selectedWorkoutProvider);
@@ -56,8 +56,8 @@ class WorkoutsScreen extends ConsumerWidget {
     final programNames =
         ref.watch(workoutProgramsProvider).asData?.value ??
         const <int, String>{};
-    final selectedState = ref.watch(selectedWorkoutStateProvider).asData?.value;
-    final coachNote = ref.watch(selectedCoachNoteProvider).asData?.value;
+    final selectedState = ref.watch(selectedWorkoutStateProvider).value;
+    final coachNote = ref.watch(selectedCoachNoteProvider).value;
     final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 

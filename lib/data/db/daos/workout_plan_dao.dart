@@ -222,6 +222,22 @@ class WorkoutPlanDao {
     );
   }
 
+  /// Корректировки за диапазон дат: ключ — `yyyy-MM-dd`.
+  Future<Map<String, WorkoutDayOverride>> overridesBetween(
+    String from,
+    String to,
+  ) async {
+    final rows = await _db.query(
+      Tables.workoutDayOverrides,
+      where: 'date BETWEEN ? AND ?',
+      whereArgs: [from, to],
+    );
+    return {
+      for (final row in rows)
+        (row['date'] as String? ?? ''): WorkoutDayOverride.fromMap(row),
+    };
+  }
+
   Future<WorkoutDayOverride?> overrideFor(String date) async {
     final rows = await _db.query(
       Tables.workoutDayOverrides,

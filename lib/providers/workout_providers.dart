@@ -150,16 +150,21 @@ final weekWorkoutCompletionProvider =
         for (final day in week) day.weekday: day.programDay,
       };
       final start = dayStart(weekStart);
+      final end = start.add(const Duration(days: 6));
+      final from = dayKey(start);
+      final to = dayKey(end);
+      final completed = await database.workouts.completedSessionKeys(from, to);
+      final overrides = await database.workoutPlans.overridesBetween(from, to);
       final result = <String, bool>{};
       for (var index = 0; index < 7; index++) {
         final date = start.add(Duration(days: index));
         final key = dayKey(date);
-        final override = await database.workoutPlans.overrideFor(key);
+        final override = overrides[key];
         final programDay = override != null && override.items.isNotEmpty
             ? override.programId
             : programByWeekday[date.weekday];
         if (programDay == null) continue;
-        result[key] = await database.workouts.isCompleted(key, programDay);
+        result[key] = completed.contains('$key|$programDay');
       }
       return result;
     });

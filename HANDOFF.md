@@ -8,7 +8,7 @@
   своего бэкенда нет. AI — OpenAI-совместимые API напрямую с телефона.
 - Git `main`, remote нет. Сборка: `flutter build apk --release`
   (подпись debug, пока нет `android/key.properties`).
-- Тесты: **91**, `flutter analyze` чисто.
+- Тесты: **92**, `flutter analyze` чисто.
 
 ## Что готово
 
@@ -98,8 +98,11 @@
   не «протекать» на следующий день.
 - Ревью Claude (fab0fda): исправлены граница календарного дня, дата сессии,
   инвалидации после сессии, word-boundary для `work`, override в недельных
-  галочках, пересборка календаря на resume. Остались мелочи: пакетный запрос
-  недели, мигание бейджа при загрузке и побитые комментарии в `workout_dao`.
+  галочках, пересборка календаря на resume. Недельные галочки теперь читаются
+  двумя запросами (`completedSessionKeys` + `overridesBetween`). В чате
+  композер берёт keyboard inset через `View.of(context)`; визуально проверить
+  не удалось — телефон был заблокирован. Осталось: бейдж смены появляется
+  после загрузки дня (короткое мигание при первом открытии).
 - Список с инструкциями, компактная строка разминки, маркеры «перерыв N с»,
   редактирование упражнений/подходов/отдыха, ИИ-план (начинается с warmup) и
   ИИ-распределение недели.
@@ -230,7 +233,7 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
   Services, с виджетом). Для телефона: `.\scripts\serve-apk.ps1` (HTTP по Wi-Fi /
   Tailscale), Taildrop, ADB или GitHub Actions
   (`.github/workflows/android-apk.yml`). Подробно — `docs/APK_DELIVERY.md`.
-  Текущий SHA256: `2BD8155ECD089827BC4946A8EDF1D3A825A973F50CB7E42FBD32104C16AAE3A7`.
+  Текущий SHA256: `E6659ECAFA1E2772DC5A0C969A919E39C39CAF1218F5E459129E1F7899282B35`.
   Билд установлен на Pixel 8 Pro; данные и схема v16 сохранились.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
   `cmd.exe` вместо `sh` для Windows). Причина пустого транскрипта: в PATH

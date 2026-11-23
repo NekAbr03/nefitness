@@ -199,9 +199,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // Плавающая навигация перекрывает низ экрана (extendBody), поэтому
     // нижний блок поднимаем на её высоту. При открытой клавиатуре навигация
     // уже перекрыта — отступаем только на клавиатуру.
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    // Scaffold уже поднимает тело над клавиатурой (resizeToAvoidBottomInset),
-    // поэтому здесь добавляем только небольшой зазор, а не весь inset.
+    // viewInsets внутри Scaffold уже срезаны (тело поднято над клавиатурой),
+    // поэтому берём inset напрямую у FlutterView.
+    final keyboardInset = MediaQueryData.fromView(
+      View.of(context),
+    ).viewInsets.bottom;
     final bottomInset = keyboardInset > 0 ? 8.0 : 78.0;
 
     return Scaffold(

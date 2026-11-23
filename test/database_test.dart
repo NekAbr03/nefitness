@@ -749,4 +749,16 @@ void main() {
     expect(current.length, 1);
     expect(next, isEmpty);
   });
+
+  test('отметка выполнения привязана к выбранному дню', () async {
+    await db.workouts.setCompleted('2026-11-20', 1, completed: true);
+    expect(await db.workouts.isCompleted('2026-11-20', 1), isTrue);
+    expect(await db.workouts.isCompleted('2026-11-21', 1), isFalse);
+
+    await db.workouts.setCompleted('2026-11-20', 1, completed: false);
+    expect(await db.workouts.isCompleted('2026-11-20', 1), isFalse);
+
+    await db.workouts.setCompleted('2026-11-22', 1, completed: false);
+    expect(await db.workouts.sessionForDay('2026-11-22', 1), isNull);
+  });
 }
