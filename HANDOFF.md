@@ -219,10 +219,15 @@ calendar settings, backup settings), `work_schedule`, `chat_messages`
   Текущий SHA256: `626707E7A8BD98A356217D13D9FCF44A8889F2DC216B348A90F6FC44C7D7663D`.
   Установлен на Pixel 8 Pro; данные и схема v16 сохранились.
 - Entire: CLI 0.13.4, плагин `.opencode/plugin/entire.ts` (локальный патч
-  `cmd.exe` вместо `sh` для Windows). Сессия трекается, трейлер
-  `Entire-Checkpoint` в коммиты добавляется, но чекпоинт не собирается:
-  `live transcript is empty or unreadable` (CLI OpenCode 1.18.23 не видит
-  сессию Desktop). История до плагина не импортирована.
+  `cmd.exe` вместо `sh` для Windows). Причина пустого транскрипта: в PATH
+  стоял старый OpenCode CLI 1.18.23, а десктоп пишет сессии в `session_v2`,
+  которых старый CLI не видит. Глобальный `opencode` заменён на CLI из
+  десктопа **v2.4.1** (старый сохранён как
+  `~/.opencode/bin/opencode-v1.18.23.exe.bak`), в `~/.config/opencode/opencode.jsonc`
+  убран лишний `mcp.servers`. Entire 0.13.4 умеет OpenCode 2 и вызывает
+  `opencode session export`; трейлер `Entire-Checkpoint` добавляется.
+  История до плагина не импортирована. `entire doctor` может ругаться на
+  «hooks out of date» из-за локального Windows-патча — это ожидаемо.
 - Глобальный `~/.config/opencode/opencode.json` исправлен (лишний
   `mcp.servers`), бэкап `.bak`.
 
