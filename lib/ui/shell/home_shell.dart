@@ -109,7 +109,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   }
 
   Future<void> _startTodayWorkout() async {
-    ref.read(selectedWeekdayProvider.notifier).today();
+    ref.read(selectedDayProvider.notifier).goToToday();
     final selected = await ref.read(selectedWorkoutProvider.future);
     if (!mounted) return;
 
@@ -137,7 +137,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ),
     );
     if (!mounted) return;
-    ref.invalidate(todayWorkoutStateProvider);
+    ref.invalidate(selectedWorkoutStateProvider);
   }
 
   @override

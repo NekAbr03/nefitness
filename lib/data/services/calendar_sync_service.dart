@@ -3,16 +3,15 @@ import 'calendar_service.dart';
 
 /// Синхронизация Android-календаря в локальный кэш.
 ///
-/// Читаем окно «неделя назад … 45 дней вперёд»: этого хватает тренеру для
-/// планирования, но кэш не разрастается. Повторный запуск чаще, чем раз в
-/// 5 минут, не трогает базу.
+/// Читаем окно «начало текущего месяца … 45 дней вперёд»: этого хватает,
+/// чтобы листать любую неделю текущего месяца и планировать вперёд.
+/// Повторный запуск чаще, чем раз в 5 минут, не трогает базу.
 class CalendarSyncService {
   CalendarSyncService(this._db, this._calendar);
 
   final AppDatabase _db;
   final CalendarService _calendar;
 
-  static const int pastDays = 7;
   static const int futureDays = 45;
   static const Duration minInterval = Duration(minutes: 5);
 
@@ -42,7 +41,12 @@ class CalendarSyncService {
     }
 
     final dayStart = DateTime(stamp.year, stamp.month, stamp.day);
-    final from = dayStart.subtract(const Duration(days: pastDays));
+    // Первая неделя месяца может начинаться в предыдущем месяце.
+    final from = DateTime(
+      stamp.year,
+      stamp.month,
+      1,
+    ).subtract(const Duration(days: 7));
     final to = dayStart.add(const Duration(days: futureDays + 1));
     final events = await _calendar.readEvents(from: from, to: to);
 

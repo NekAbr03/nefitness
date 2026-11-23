@@ -277,7 +277,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final isHold = entry.exercise.kind != ExerciseKind.reps;
     final resting = _restLeft > 0;
 
-    final coachNote = ref.watch(todayCoachNoteProvider).asData?.value;
+    final coachNote = ref.watch(selectedCoachNoteProvider).asData?.value;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

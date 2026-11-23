@@ -162,8 +162,8 @@ class BackupActions {
     _ref.invalidate(chatControllerProvider);
     _ref.invalidate(scheduleForDayProvider);
     _ref.invalidate(scheduleUpcomingProvider);
-    _ref.invalidate(todayCoachNoteProvider);
-    _ref.invalidate(todayOverrideProvider);
+    _ref.invalidate(selectedCoachNoteProvider);
+    _ref.invalidate(selectedOverrideProvider);
     _ref.invalidate(databaseStatsProvider);
     _ref.invalidate(coachMemoryProvider);
     _ref.invalidate(calendarSyncProvider);

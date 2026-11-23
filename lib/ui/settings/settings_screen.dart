@@ -554,8 +554,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       ref.invalidate(chatControllerProvider);
       ref.invalidate(scheduleForDayProvider);
       ref.invalidate(scheduleUpcomingProvider);
-      ref.invalidate(todayCoachNoteProvider);
-      ref.invalidate(todayOverrideProvider);
+      ref.invalidate(selectedCoachNoteProvider);
+      ref.invalidate(selectedOverrideProvider);
       ref.invalidate(databaseStatsProvider);
 
       messenger.showSnackBar(

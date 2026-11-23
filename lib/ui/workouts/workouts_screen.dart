@@ -7,7 +7,6 @@ import '../../data/models/workout_week_day.dart';
 import '../../core/day_key.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/schedule_providers.dart';
-import '../../providers/settings_providers.dart';
 import '../../providers/workout_providers.dart';
 import 'ai_plan_sheet.dart';
 import 'week_schedule_sheet.dart';
@@ -21,39 +20,48 @@ class WorkoutsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final weekday = ref.watch(selectedWeekdayProvider);
+    final day = ref.watch(selectedDayProvider);
+    final selectedDate = dayStart(day);
     final now = DateTime.now();
-    final selectedDate = DateTime(
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthEnd = DateTime(now.year, now.month + 1, 0);
+    final firstMonday = monthStart.subtract(
+      Duration(days: monthStart.weekday - 1),
+    );
+    final currentMonday = DateTime(
       now.year,
       now.month,
-      now.day + weekday - now.weekday,
+      now.day - now.weekday + 1,
     );
-    final workDay = ref
-        .watch(scheduleForDayProvider(dayKey(selectedDate)))
+    final weeks = <DateTime>[];
+    for (
+      var start = firstMonday;
+      !start.isAfter(monthEnd);
+      start = start.add(const Duration(days: 7))
+    ) {
+      weeks.add(start);
+    }
+    final orderedWeeks = [
+      currentMonday,
+      ...weeks.where((start) => start != currentMonday),
+    ];
+    final selectedMonday = selectedDate.subtract(
+      Duration(days: selectedDate.weekday - 1),
+    );
+    final weekCompletions = ref
+        .watch(weekWorkoutCompletionProvider(dayKey(selectedMonday)))
         .asData
         ?.value;
-    final workPattern = ref
-        .watch(settingsControllerProvider)
-        .asData
-        ?.value
-        .workPattern;
-    final workType =
-        workDay?.type ??
-        (workPattern == WorkPattern.fiveTwo
-            ? (weekday >= 1 && weekday <= 5
-                  ? WorkDayType.shift
-                  : WorkDayType.dayOff)
-            : workPattern == WorkPattern.free
-            ? WorkDayType.dayOff
-            : null);
+    final workDay = ref.watch(effectiveWorkDayProvider(day)).asData?.value;
+    final workType = workDay?.type;
     final week = ref.watch(workoutWeekProvider).asData?.value ?? const [];
     final selected = ref.watch(selectedWorkoutProvider);
     final programDay = selected.asData?.value.programDay;
     final programNames =
         ref.watch(workoutProgramsProvider).asData?.value ??
         const <int, String>{};
-    final todayState = ref.watch(todayWorkoutStateProvider).asData?.value;
-    final coachNote = ref.watch(todayCoachNoteProvider).asData?.value;
+    final selectedState = ref.watch(selectedWorkoutStateProvider).asData?.value;
+    final coachNote = ref.watch(selectedCoachNoteProvider).asData?.value;
     final entries = selected.asData?.value.entries ?? const [];
     final theme = Theme.of(context);
 
@@ -84,12 +92,42 @@ class WorkoutsScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
+          _WeekPicker(
+            weeks: orderedWeeks,
+            current: currentMonday,
+            selected: selectedMonday,
+            onCurrent: () => ref.read(selectedDayProvider.notifier).goToToday(),
+            onSelect: (start) {
+              final target = start.add(
+                Duration(days: selectedDate.weekday - 1),
+              );
+              ref.read(selectedDayProvider.notifier).setDay(dayKey(target));
+            },
+          ),
           _WeekStrip(
             week: week,
-            selected: weekday,
-            onSelect: (value) =>
-                ref.read(selectedWeekdayProvider.notifier).select(value),
+            selected: selectedDate,
+            completions: weekCompletions,
+            onSelect: (date) =>
+                ref.read(selectedDayProvider.notifier).setDay(dayKey(date)),
           ),
+          if (weekCompletions != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  weekCompletions.isEmpty
+                      ? 'На этой неделе отдых'
+                      : 'Выполнено '
+                            '${weekCompletions.values.where((done) => done).length} '
+                            'из ${weekCompletions.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: selected.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -108,15 +146,15 @@ class WorkoutsScreen extends ConsumerWidget {
                     workNote: workDay?.note,
                     firstName: programNames[1] ?? 'Программа 1',
                     secondName: programNames[2] ?? 'Программа 2',
-                    healthWorkouts: todayState?.healthWorkouts ?? 0,
-                    healthMinutes: todayState?.healthMinutes ?? 0,
+                    healthWorkouts: selectedState?.healthWorkouts ?? 0,
+                    healthMinutes: selectedState?.healthMinutes ?? 0,
                     onStart: (day) => _startExtra(context, ref, day),
                     onSchedule: () => showWeekScheduleSheet(context),
                   );
                 }
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 172),
                   children: [
                     Wrap(
                       spacing: 8,
@@ -170,8 +208,8 @@ class WorkoutsScreen extends ConsumerWidget {
                                   await ref
                                       .read(appDatabaseProvider)
                                       .workoutPlans
-                                      .clearOverride(todayKey());
-                                  ref.invalidate(todayOverrideProvider);
+                                      .clearOverride(day);
+                                  ref.invalidate(selectedOverrideProvider);
                                   ref.invalidate(selectedWorkoutProvider);
                                 },
                                 child: const Text('Сбросить'),
@@ -181,14 +219,18 @@ class WorkoutsScreen extends ConsumerWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
-                    if (todayState != null &&
-                        todayState.isToday &&
-                        value.programDay != null) ...[
-                      _TodayStatus(
-                        state: todayState,
+                    if (selectedState != null &&
+                        value.programDay != null &&
+                        !selectedDate.isAfter(dayStart(todayKey()))) ...[
+                      _DayStatus(
+                        state: selectedState,
                         onToggle: (next) => ref
                             .read(workoutActionsProvider)
-                            .setCompleted(value.programDay!, completed: next),
+                            .setCompleted(
+                              value.programDay!,
+                              completed: next,
+                              day: day,
+                            ),
                       ),
                       const SizedBox(height: 6),
                       Align(
@@ -258,7 +300,7 @@ class WorkoutsScreen extends ConsumerWidget {
                                         .read(appDatabaseProvider)
                                         .workoutPlans
                                         .clearCoachNote(todayKey());
-                                    ref.invalidate(todayCoachNoteProvider);
+                                    ref.invalidate(selectedCoachNoteProvider);
                                   },
                                   icon: const Icon(Icons.close, size: 18),
                                 ),
@@ -317,7 +359,10 @@ class WorkoutsScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: (programDay != null && entries.isNotEmpty)
+      floatingActionButton:
+          (programDay != null &&
+              entries.isNotEmpty &&
+              selectedState?.isToday == true)
           ? Padding(
               padding: const EdgeInsets.only(bottom: 96),
               child: FloatingActionButton.extended(
@@ -452,85 +497,226 @@ class WorkoutsScreen extends ConsumerWidget {
     );
     if (context.mounted) {
       // Сессия могла завершиться — обновляем отметку выполнения.
-      ref.invalidate(todayWorkoutStateProvider);
-      ref.invalidate(workoutCompletionProvider);
+      ref.invalidate(selectedWorkoutStateProvider);
+      ref.invalidate(selectedWorkoutCompletionProvider);
+      ref.invalidate(weekWorkoutCompletionProvider);
     }
   }
 }
 
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({
-    required this.week,
+class _WeekPicker extends StatelessWidget {
+  const _WeekPicker({
+    required this.weeks,
+    required this.current,
     required this.selected,
+    required this.onCurrent,
     required this.onSelect,
   });
 
-  final List<WorkoutWeekDay> week;
-  final int selected;
-  final ValueChanged<int> onSelect;
+  final List<DateTime> weeks;
+  final DateTime current;
+  final DateTime selected;
+  final VoidCallback onCurrent;
+  final ValueChanged<DateTime> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final byWeekday = {for (final day in week) day.weekday: day};
+    final others = weeks
+        .where((start) => !_sameDay(start, current))
+        .toList(growable: false);
+    final chips = <Widget>[];
+    for (var index = 0; index < others.length; index++) {
+      if (index > 0) chips.add(const SizedBox(width: 8));
+      chips.add(
+        _WeekChip(
+          label: _weekLabel(others[index]),
+          selected: _sameDay(selected, others[index]),
+          onTap: () => onSelect(others[index]),
+        ),
+      );
+    }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       child: Row(
         children: [
-          for (var weekday = 1; weekday <= 7; weekday++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => onSelect(weekday),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected == weekday
-                          ? theme.colorScheme.primaryContainer
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          WorkoutWeekDay.shortLabels[weekday - 1],
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: selected == weekday
-                                ? theme.colorScheme.onPrimaryContainer
-                                : theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: byWeekday[weekday]?.isRest ?? true
-                                ? theme.colorScheme.outlineVariant
-                                : theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          _WeekChip(
+            label: 'Сейчас',
+            selected: _sameDay(selected, current),
+            onTap: onCurrent,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: chips),
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _TodayStatus extends StatelessWidget {
-  const _TodayStatus({required this.state, required this.onToggle});
+class _WeekChip extends StatelessWidget {
+  const _WeekChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
-  final TodayWorkoutState state;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+String _weekLabel(DateTime start) {
+  final end = start.add(const Duration(days: 6));
+  if (start.month == end.month) {
+    return '${start.day}–${end.day}';
+  }
+  return '${start.day} ${_monthsShort[start.month - 1]} – '
+      '${end.day} ${_monthsShort[end.month - 1]}';
+}
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+const List<String> _monthsShort = [
+  'янв',
+  'фев',
+  'мар',
+  'апр',
+  'май',
+  'июн',
+  'июл',
+  'авг',
+  'сен',
+  'окт',
+  'ноя',
+  'дек',
+];
+
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({
+    required this.week,
+    required this.selected,
+    required this.onSelect,
+    this.completions,
+  });
+
+  final List<WorkoutWeekDay> week;
+  final DateTime selected;
+  final ValueChanged<DateTime> onSelect;
+  final Map<String, bool>? completions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final byWeekday = {for (final day in week) day.weekday: day};
+    final monday = DateTime(
+      selected.year,
+      selected.month,
+      selected.day - selected.weekday + 1,
+    );
+    final cells = <Widget>[];
+
+    for (var index = 0; index < 7; index++) {
+      final date = monday.add(Duration(days: index));
+      final weekday = date.weekday;
+      final isSelected =
+          date.year == selected.year &&
+          date.month == selected.month &&
+          date.day == selected.day;
+      final completed = completions?[dayKey(date)] ?? false;
+
+      cells.add(
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => onSelect(date),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? theme.colorScheme.primaryContainer
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      WorkoutWeekDay.shortLabels[weekday - 1],
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? theme.colorScheme.onPrimaryContainer
+                            : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${date.day}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isSelected
+                            ? theme.colorScheme.onPrimaryContainer.withValues(
+                                alpha: 0.8,
+                              )
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    if (completed)
+                      Icon(
+                        Icons.check_circle,
+                        size: 11,
+                        color: theme.colorScheme.tertiary,
+                      )
+                    else
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: byWeekday[weekday]?.isRest ?? true
+                              ? theme.colorScheme.outlineVariant
+                              : theme.colorScheme.primary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Row(children: cells),
+    );
+  }
+}
+
+class _DayStatus extends StatelessWidget {
+  const _DayStatus({required this.state, required this.onToggle});
+
+  final SelectedWorkoutState state;
   final ValueChanged<bool> onToggle;
 
   @override

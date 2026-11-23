@@ -125,7 +125,7 @@ class DashboardScreen extends ConsumerWidget {
     final day = ref.watch(selectedDayProvider);
     final isToday = day == todayKey();
     final dashboard = ref.watch(dashboardProvider);
-    final schedule = ref.watch(scheduleForDayProvider(day)).asData?.value;
+    final schedule = ref.watch(effectiveWorkDayProvider(day)).asData?.value;
     final entries =
         ref.watch(todayEntriesProvider).asData?.value ?? const <FoodEntry>[];
     final quickProducts =
@@ -145,83 +145,97 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
-              child: _DayHeader(
-                day: day,
-                isToday: isToday,
-                subtitle: subtitle,
-                workDay: schedule?.type,
-                onPrevious: () =>
-                    ref.read(selectedDayProvider.notifier).shift(-1),
-                onNext: isToday
-                    ? null
-                    : () => ref.read(selectedDayProvider.notifier).shift(1),
-                onToday: () =>
-                    ref.read(selectedDayProvider.notifier).goToToday(),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity.abs() < 120) return;
+            if (velocity < 0) {
+              if (isToday) return;
+              ref.read(selectedDayProvider.notifier).shift(1);
+            } else {
+              ref.read(selectedDayProvider.notifier).shift(-1);
+            }
+          },
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+                child: _DayHeader(
+                  day: day,
+                  isToday: isToday,
+                  subtitle: subtitle,
+                  workDay: schedule?.type,
+                  onPrevious: () =>
+                      ref.read(selectedDayProvider.notifier).shift(-1),
+                  onNext: isToday
+                      ? null
+                      : () => ref.read(selectedDayProvider.notifier).shift(1),
+                  onToday: () =>
+                      ref.read(selectedDayProvider.notifier).goToToday(),
+                ),
               ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => _refresh(ref),
-                child: dashboard.when(
-                  loading: () => ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 160),
-                    children: const [
-                      Center(child: CircularProgressIndicator()),
-                    ],
-                  ),
-                  error: (error, stackTrace) => ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Не удалось загрузить день',
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '$error',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => _refresh(ref),
+                  child: dashboard.when(
+                    loading: () => ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 160),
+                      children: const [
+                        Center(child: CircularProgressIndicator()),
+                      ],
+                    ),
+                    error: (error, stackTrace) => ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
+                      children: [
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Не удалось загрузить день',
+                                  style: theme.textTheme.titleMedium,
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              FilledButton(
-                                onPressed: () => _refresh(ref),
-                                child: const Text('Повторить'),
-                              ),
-                            ],
+                                const SizedBox(height: 8),
+                                Text(
+                                  '$error',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton(
+                                  onPressed: () => _refresh(ref),
+                                  child: const Text('Повторить'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  data: (value) => _DashboardBody(
-                    data: value,
-                    entries: entries,
-                    quickProducts: quickProducts,
-                    onConnect: () => _connectHealth(context, ref),
-                    onReconnect: () =>
-                        _connectHealth(context, ref, force: true),
-                    onRefresh: () => _refresh(ref),
-                    onDeleteEntry: (entry) => _deleteEntry(context, ref, entry),
-                    onMoveEntry: (entry, meal) =>
-                        _moveEntry(context, ref, entry, meal),
+                      ],
+                    ),
+                    data: (value) => _DashboardBody(
+                      data: value,
+                      entries: entries,
+                      quickProducts: quickProducts,
+                      onConnect: () => _connectHealth(context, ref),
+                      onReconnect: () =>
+                          _connectHealth(context, ref, force: true),
+                      onRefresh: () => _refresh(ref),
+                      onDeleteEntry: (entry) =>
+                          _deleteEntry(context, ref, entry),
+                      onMoveEntry: (entry, meal) =>
+                          _moveEntry(context, ref, entry, meal),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,

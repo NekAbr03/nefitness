@@ -119,7 +119,7 @@ class CoachActions {
         .read(appDatabaseProvider)
         .workoutPlans
         .saveOverride(day, program, items);
-    _ref.invalidate(todayOverrideProvider);
+    _ref.invalidate(selectedOverrideProvider);
     _ref.invalidate(selectedWorkoutProvider);
     return 'Тренировка на сегодня скорректирована';
   }
@@ -158,7 +158,7 @@ class CoachActions {
     final day = date == null || date.isEmpty ? todayKey() : date;
 
     await _ref.read(appDatabaseProvider).workoutPlans.saveCoachNote(day, text);
-    _ref.invalidate(todayCoachNoteProvider);
+    _ref.invalidate(selectedCoachNoteProvider);
     return 'Рекомендация добавлена к тренировке';
   }
 

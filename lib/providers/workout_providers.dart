@@ -12,21 +12,6 @@ import '../data/models/workout_week_day.dart';
 import 'app_providers.dart';
 import 'widget_providers.dart';
 
-/// Выбранный день недели (1 — понедельник … 7 — воскресенье).
-final selectedWeekdayProvider =
-    NotifierProvider<SelectedWeekdayController, int>(
-      SelectedWeekdayController.new,
-    );
-
-class SelectedWeekdayController extends Notifier<int> {
-  @override
-  int build() => DateTime.now().weekday;
-
-  void select(int weekday) => state = weekday.clamp(1, 7);
-
-  void today() => state = DateTime.now().weekday;
-}
-
 /// Расписание недели: какой шаблон тренировки стоит на каждом дне.
 final workoutWeekProvider = FutureProvider<List<WorkoutWeekDay>>((ref) {
   return ref.watch(appDatabaseProvider).workoutPlans.week();
@@ -69,14 +54,16 @@ class SelectedWorkout {
   bool get isRest => programDay == null;
 }
 
-/// Заметка тренера к сегодняшней тренировке.
-final todayCoachNoteProvider = FutureProvider<String?>((ref) {
-  return ref.watch(appDatabaseProvider).workoutPlans.coachNoteFor(todayKey());
+/// Заметка тренера к выбранному дню.
+final selectedCoachNoteProvider = FutureProvider<String?>((ref) {
+  final day = ref.watch(selectedDayProvider);
+  return ref.watch(appDatabaseProvider).workoutPlans.coachNoteFor(day);
 });
 
-/// Корректировка тренировки на сегодня, если тренер её предложил.
-final todayOverrideProvider = FutureProvider<WorkoutDayOverride?>((ref) {
-  return ref.watch(appDatabaseProvider).workoutPlans.overrideFor(todayKey());
+/// Корректировка тренировки на выбранный день, если тренер её предложил.
+final selectedOverrideProvider = FutureProvider<WorkoutDayOverride?>((ref) {
+  final day = ref.watch(selectedDayProvider);
+  return ref.watch(appDatabaseProvider).workoutPlans.overrideFor(day);
 });
 
 List<WorkoutPlanEntry> _entriesFromOverride(WorkoutDayOverride override) {
@@ -116,7 +103,7 @@ List<WorkoutPlanEntry> _entriesFromOverride(WorkoutDayOverride override) {
 }
 
 final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
-  final weekday = ref.watch(selectedWeekdayProvider);
+  final weekday = dayStart(ref.watch(selectedDayProvider)).weekday;
   final week = await ref.watch(workoutWeekProvider.future);
   final day = week.firstWhereOrNull((value) => value.weekday == weekday);
   final programDay = day?.programDay;
@@ -127,17 +114,15 @@ final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
 
   final names = await ref.watch(workoutProgramsProvider.future);
 
-  if (weekday == DateTime.now().weekday) {
-    final override = await ref.watch(todayOverrideProvider.future);
-    if (override != null && override.items.isNotEmpty) {
-      return SelectedWorkout(
-        day: day,
-        programDay: override.programId,
-        programName: names[override.programId],
-        entries: _entriesFromOverride(override),
-        overrideApplied: true,
-      );
-    }
+  final override = await ref.watch(selectedOverrideProvider.future);
+  if (override != null && override.items.isNotEmpty) {
+    return SelectedWorkout(
+      day: day,
+      programDay: override.programId,
+      programName: names[override.programId],
+      entries: _entriesFromOverride(override),
+      overrideApplied: true,
+    );
   }
 
   return SelectedWorkout(
@@ -148,19 +133,38 @@ final selectedWorkoutProvider = FutureProvider<SelectedWorkout>((ref) async {
   );
 });
 
-final workoutCompletionProvider = FutureProvider.family<bool, int>((
-  ref,
-  programDay,
-) {
-  return ref
-      .watch(appDatabaseProvider)
-      .workouts
-      .isCompleted(todayKey(), programDay);
+final selectedWorkoutCompletionProvider = FutureProvider<bool>((ref) async {
+  final day = ref.watch(selectedDayProvider);
+  final selected = await ref.watch(selectedWorkoutProvider.future);
+  final programDay = selected.programDay;
+  if (programDay == null) return false;
+  return ref.watch(appDatabaseProvider).workouts.isCompleted(day, programDay);
 });
 
-/// Состояние сегодняшнего дня: отметка выполнения и тренировки из Health Connect.
-class TodayWorkoutState {
-  const TodayWorkoutState({
+/// Выполнение тренировок за неделю: ключ — дата, значение — выполнено.
+final weekWorkoutCompletionProvider =
+    FutureProvider.family<Map<String, bool>, String>((ref, weekStart) async {
+      final database = ref.watch(appDatabaseProvider);
+      final week = await ref.watch(workoutWeekProvider.future);
+      final programByWeekday = {
+        for (final day in week) day.weekday: day.programDay,
+      };
+      final start = dayStart(weekStart);
+      final result = <String, bool>{};
+      for (var index = 0; index < 7; index++) {
+        final date = start.add(Duration(days: index));
+        final programDay = programByWeekday[date.weekday];
+        if (programDay == null) continue;
+        final key = dayKey(date);
+        result[key] = await database.workouts.isCompleted(key, programDay);
+      }
+      return result;
+    });
+
+/// Состояние выбранного дня: отметка выполнения и тренировки из Health Connect.
+class SelectedWorkoutState {
+  const SelectedWorkoutState({
+    required this.day,
     required this.isToday,
     required this.programDay,
     required this.completed,
@@ -169,6 +173,7 @@ class TodayWorkoutState {
     required this.healthSynced,
   });
 
+  final String day;
   final bool isToday;
   final int? programDay;
   final bool completed;
@@ -177,24 +182,20 @@ class TodayWorkoutState {
   final bool healthSynced;
 }
 
-final todayWorkoutStateProvider = FutureProvider<TodayWorkoutState>((
+final selectedWorkoutStateProvider = FutureProvider<SelectedWorkoutState>((
   ref,
 ) async {
-  final weekday = ref.watch(selectedWeekdayProvider);
-  final today = DateTime.now().weekday;
+  final day = ref.watch(selectedDayProvider);
   final selected = await ref.watch(selectedWorkoutProvider.future);
   final programDay = selected.programDay;
-  final isToday = weekday == today;
+  final completed = programDay == null
+      ? false
+      : await ref.watch(selectedWorkoutCompletionProvider.future);
+  final health = await ref.watch(appDatabaseProvider).health.forDay(day);
 
-  var completed = false;
-  if (programDay != null && isToday) {
-    completed = await ref.watch(workoutCompletionProvider(programDay).future);
-  }
-
-  final health = await ref.watch(appDatabaseProvider).health.forDay(todayKey());
-
-  return TodayWorkoutState(
-    isToday: isToday,
+  return SelectedWorkoutState(
+    day: day,
+    isToday: day == todayKey(),
     programDay: programDay,
     completed: completed,
     healthWorkouts: health?.workoutCount ?? 0,
@@ -350,7 +351,7 @@ class WorkoutActions {
     _ref.invalidate(workoutPlanProvider(programDay));
     _ref.invalidate(exerciseCatalogProvider);
     _ref.invalidate(selectedWorkoutProvider);
-    _ref.invalidate(todayOverrideProvider);
+    _ref.invalidate(selectedOverrideProvider);
   }
 
   Future<void> restoreDefaults() async {
@@ -366,7 +367,7 @@ class WorkoutActions {
     await _ref.read(appDatabaseProvider).workoutPlans.renameProgram(id, name);
     _ref.invalidate(workoutProgramsProvider);
     _ref.invalidate(selectedWorkoutProvider);
-    _ref.invalidate(todayOverrideProvider);
+    _ref.invalidate(selectedOverrideProvider);
     _refreshWidget();
   }
 
@@ -374,12 +375,17 @@ class WorkoutActions {
     unawaited(_ref.read(widgetServiceProvider).update());
   }
 
-  Future<void> setCompleted(int programDay, {required bool completed}) async {
+  Future<void> setCompleted(
+    int programDay, {
+    required bool completed,
+    String? day,
+  }) async {
     await _ref
         .read(appDatabaseProvider)
         .workouts
-        .setCompleted(todayKey(), programDay, completed: completed);
-    _ref.invalidate(workoutCompletionProvider);
-    _ref.invalidate(todayWorkoutStateProvider);
+        .setCompleted(day ?? todayKey(), programDay, completed: completed);
+    _ref.invalidate(selectedWorkoutCompletionProvider);
+    _ref.invalidate(selectedWorkoutStateProvider);
+    _ref.invalidate(weekWorkoutCompletionProvider);
   }
 }

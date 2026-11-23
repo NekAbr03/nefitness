@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/work_day_detector.dart';
 import '../data/db/app_database.dart';
 import '../data/models/app_settings.dart';
 import '../data/models/calendar_event.dart';
+import '../data/models/enums.dart';
 import '../data/services/calendar_service.dart';
 import '../data/services/calendar_sync_service.dart';
 import '../data/services/training_notification_service.dart';
@@ -47,6 +49,21 @@ final calendarEventsProvider = FutureProvider<List<CalendarEvent>>((ref) async {
   final database = ref.watch(appDatabaseProvider);
   final now = DateTime.now();
   return database.calendar.between(now, now.add(const Duration(days: 14)));
+});
+
+/// Смена/выходной по событиям Android-календаря на конкретный день.
+///
+/// Если события не похожи на смену или выходной, возвращает null:
+/// лучше не показать бейдж, чем показать неверный.
+final calendarWorkDayProvider = FutureProvider.family<WorkDayType?, String>((
+  ref,
+  day,
+) async {
+  final settings = await ref.watch(settingsControllerProvider.future);
+  if (!settings.calendarEnabled || !settings.useCalendarShifts) return null;
+  await ref.watch(calendarEventsProvider.future);
+  final events = await ref.watch(appDatabaseProvider).calendar.forDay(day);
+  return detectCalendarWorkDay(events);
 });
 
 final calendarActionsProvider = Provider<CalendarActions>(CalendarActions.new);
