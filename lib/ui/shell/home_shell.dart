@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/day_key.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/calendar_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/shell_providers.dart';
@@ -75,6 +76,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
   }
 
   Future<void> _refreshWidgetData() async {
+    // Окно синхронизации календаря считается от «сегодня»; после resume
+    // (в т.ч. на следующий день) пересобираем его, чтобы смены не отставали.
+    ref.invalidate(calendarSyncProvider);
     try {
       await ref
           .read(healthServiceProvider)
@@ -138,6 +142,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     );
     if (!mounted) return;
     ref.invalidate(selectedWorkoutStateProvider);
+    ref.invalidate(selectedWorkoutCompletionProvider);
+    ref.invalidate(weekWorkoutCompletionProvider);
   }
 
   @override

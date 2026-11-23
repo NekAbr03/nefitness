@@ -12,11 +12,14 @@ WorkDayType? detectCalendarWorkDay(Iterable<CalendarEvent> events) {
   var off = false;
 
   for (final event in events) {
-    final title = event.title.toLowerCase();
+    final title = event.title.toLowerCase().trim();
+    // Событие, которое создаёт само приложение, не должно выглядеть сменой
+    // даже если в названии программы есть слово Work/Workout.
+    if (title.startsWith('тренировка:')) continue;
     if (_offKeywords.any(title.contains)) {
       off = true;
     }
-    if (_shiftKeywords.any(title.contains)) {
+    if (_shiftKeywords.any(title.contains) || _englishShift.hasMatch(title)) {
       shift = true;
     }
   }
@@ -35,4 +38,11 @@ const List<String> _offKeywords = [
   'holiday',
 ];
 
-const List<String> _shiftKeywords = ['смен', 'работ', 'shift', 'work'];
+const List<String> _shiftKeywords = ['смен', 'работ', 'shift'];
+
+/// Английские слова с границами: `work` не должен совпадать с `workout`,
+/// `network` или `homework`.
+final RegExp _englishShift = RegExp(
+  r'\b(work|working)\b',
+  caseSensitive: false,
+);

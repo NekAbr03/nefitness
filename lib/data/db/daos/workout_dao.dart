@@ -146,19 +146,23 @@ class WorkoutDao {
     int programDay, {
     required bool completed,
   }) async {
-    final session = await startSession(programDay: programDay, day: day);
-    final id = session.id;
-    if (id == null) return;
-
-    if (completed) {
-      await finishSession(id);
-    } else {
+    final session = await sessionForDay(day, programDay);
+    if (!completed) {
+      final id = session?.id;
+      if (id == null) return;
       await _db.update(
         Tables.workoutSessions,
         {'finished_at': null},
         where: 'id = ?',
         whereArgs: [id],
       );
+      return;
     }
+
+    final started =
+        session ?? await startSession(programDay: programDay, day: day);
+    final id = started.id;
+    if (id == null) return;
+    await finishSession(id);
   }
 }

@@ -16,11 +16,13 @@ class WorkoutSessionScreen extends ConsumerStatefulWidget {
     required this.programDay,
     required this.entries,
     this.programName,
+    this.day,
   });
 
   final int programDay;
   final String? programName;
   final List<WorkoutPlanEntry> entries;
+  final String? day;
 
   @override
   ConsumerState<WorkoutSessionScreen> createState() =>
@@ -74,6 +76,7 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final database = ref.read(appDatabaseProvider);
     final session = await database.workouts.startSession(
       programDay: widget.programDay,
+      day: widget.day,
     );
     final logs = session.id == null
         ? <ExerciseLog>[]

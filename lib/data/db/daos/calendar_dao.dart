@@ -51,7 +51,15 @@ class CalendarDao {
   Future<List<CalendarEvent>> forDay(String day) async {
     final start = DateTime.parse(day);
     final end = start.add(const Duration(days: 1));
-    return between(start, end);
+    // Полуоткрытый интервал: all-day событие с end в полночь следующего дня
+    // не должно попадать в оба дня. Иначе «Выходной»/смена размножаются.
+    final rows = await _db.query(
+      Tables.calendarEvents,
+      where: 'end_at > ? AND start_at < ?',
+      whereArgs: [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
+      orderBy: 'start_at ASC, end_at ASC',
+    );
+    return rows.map(CalendarEvent.fromMap).toList(growable: false);
   }
 
   Future<int> count() async {

@@ -41,10 +41,6 @@ class WorkoutsScreen extends ConsumerWidget {
     ) {
       weeks.add(start);
     }
-    final orderedWeeks = [
-      currentMonday,
-      ...weeks.where((start) => start != currentMonday),
-    ];
     final selectedMonday = selectedDate.subtract(
       Duration(days: selectedDate.weekday - 1),
     );
@@ -93,7 +89,7 @@ class WorkoutsScreen extends ConsumerWidget {
       body: Column(
         children: [
           _WeekPicker(
-            weeks: orderedWeeks,
+            weeks: weeks,
             current: currentMonday,
             selected: selectedMonday,
             onCurrent: () => ref.read(selectedDayProvider.notifier).goToToday(),
@@ -148,7 +144,8 @@ class WorkoutsScreen extends ConsumerWidget {
                     secondName: programNames[2] ?? 'Программа 2',
                     healthWorkouts: selectedState?.healthWorkouts ?? 0,
                     healthMinutes: selectedState?.healthMinutes ?? 0,
-                    onStart: (day) => _startExtra(context, ref, day),
+                    onStart: (programDay) =>
+                        _startExtra(context, ref, programDay, selectedDay: day),
                     onSchedule: () => showWeekScheduleSheet(context),
                   );
                 }
@@ -196,7 +193,7 @@ class WorkoutsScreen extends ConsumerWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Тренер скорректировал тренировку на сегодня',
+                                  'Тренер скорректировал тренировку на этот день',
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color:
                                         theme.colorScheme.onTertiaryContainer,
@@ -299,7 +296,7 @@ class WorkoutsScreen extends ConsumerWidget {
                                     await ref
                                         .read(appDatabaseProvider)
                                         .workoutPlans
-                                        .clearCoachNote(todayKey());
+                                        .clearCoachNote(day);
                                     ref.invalidate(selectedCoachNoteProvider);
                                   },
                                   icon: const Icon(Icons.close, size: 18),
@@ -373,6 +370,7 @@ class WorkoutsScreen extends ConsumerWidget {
                   programDay,
                   entries,
                   programNames[programDay],
+                  day: day,
                 ),
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Начать'),
@@ -385,8 +383,9 @@ class WorkoutsScreen extends ConsumerWidget {
   Future<void> _startExtra(
     BuildContext context,
     WidgetRef ref,
-    int programDay,
-  ) async {
+    int programDay, {
+    required String selectedDay,
+  }) async {
     final entries = await ref
         .read(appDatabaseProvider)
         .workoutPlans
@@ -397,7 +396,14 @@ class WorkoutsScreen extends ConsumerWidget {
       return;
     }
     final name = ref.read(workoutProgramsProvider).asData?.value[programDay];
-    await _startWorkout(context, ref, programDay, entries, name);
+    await _startWorkout(
+      context,
+      ref,
+      programDay,
+      entries,
+      name,
+      day: selectedDay,
+    );
   }
 
   Future<void> _addExercise(
@@ -484,14 +490,16 @@ class WorkoutsScreen extends ConsumerWidget {
     WidgetRef ref,
     int programDay,
     List<WorkoutPlanEntry> entries,
-    String? programName,
-  ) async {
+    String? programName, {
+    required String day,
+  }) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => WorkoutSessionScreen(
           programDay: programDay,
           programName: programName,
           entries: entries,
+          day: day,
         ),
       ),
     );

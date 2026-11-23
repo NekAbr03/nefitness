@@ -729,4 +729,24 @@ void main() {
     expect(stats.entryCount, 0);
     expect(stats.sizeBytes, 0);
   });
+
+  test('all-day событие не попадает на следующий день', () async {
+    final day = DateTime(2026, 11, 24);
+    await db.calendar.replaceAll([
+      CalendarEvent(
+        eventId: 'shift-24',
+        calendarId: '1',
+        title: 'Смена',
+        startAt: day,
+        endAt: day.add(const Duration(days: 1)),
+        allDay: true,
+        syncedAt: day,
+      ),
+    ], syncedAt: day);
+
+    final current = await db.calendar.forDay('2026-11-24');
+    final next = await db.calendar.forDay('2026-11-25');
+    expect(current.length, 1);
+    expect(next, isEmpty);
+  });
 }

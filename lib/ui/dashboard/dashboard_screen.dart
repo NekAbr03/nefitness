@@ -151,7 +151,7 @@ class DashboardScreen extends ConsumerWidget {
             final velocity = details.primaryVelocity ?? 0;
             if (velocity.abs() < 120) return;
             if (velocity < 0) {
-              if (isToday) return;
+              if (day.compareTo(todayKey()) >= 0) return;
               ref.read(selectedDayProvider.notifier).shift(1);
             } else {
               ref.read(selectedDayProvider.notifier).shift(-1);
@@ -168,7 +168,7 @@ class DashboardScreen extends ConsumerWidget {
                   workDay: schedule?.type,
                   onPrevious: () =>
                       ref.read(selectedDayProvider.notifier).shift(-1),
-                  onNext: isToday
+                  onNext: day.compareTo(todayKey()) >= 0
                       ? null
                       : () => ref.read(selectedDayProvider.notifier).shift(1),
                   onToday: () =>

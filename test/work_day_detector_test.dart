@@ -42,4 +42,11 @@ void main() {
     expect(detectCalendarWorkDay([_event('День рождения')]), isNull);
     expect(detectCalendarWorkDay([_event('Врач')]), isNull);
   });
+
+  test('work не срабатывает на workout/network и на событие тренировки', () {
+    expect(detectCalendarWorkDay([_event('Workout A')]), isNull);
+    expect(detectCalendarWorkDay([_event('Network call')]), isNull);
+    expect(detectCalendarWorkDay([_event('Тренировка: Work')]), isNull);
+    expect(detectCalendarWorkDay([_event('Work')]), WorkDayType.shift);
+  });
 }

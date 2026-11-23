@@ -153,9 +153,12 @@ final weekWorkoutCompletionProvider =
       final result = <String, bool>{};
       for (var index = 0; index < 7; index++) {
         final date = start.add(Duration(days: index));
-        final programDay = programByWeekday[date.weekday];
-        if (programDay == null) continue;
         final key = dayKey(date);
+        final override = await database.workoutPlans.overrideFor(key);
+        final programDay = override != null && override.items.isNotEmpty
+            ? override.programId
+            : programByWeekday[date.weekday];
+        if (programDay == null) continue;
         result[key] = await database.workouts.isCompleted(key, programDay);
       }
       return result;
