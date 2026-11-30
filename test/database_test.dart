@@ -803,4 +803,26 @@ void main() {
       expect(context, contains('Смена'));
     },
   );
+
+  test('сон прошлой ночью виден, даже если сегодня sleep пустой', () async {
+    final today = todayKey();
+    final yesterday = shiftDay(today, -1);
+    final now = DateTime.now();
+    await db.health.upsert(
+      HealthDay(day: today, steps: 1200, activeKcal: 40, syncedAt: now),
+    );
+    await db.health.upsert(
+      HealthDay(
+        day: yesterday,
+        sleepMinutes: 420,
+        sleepStart: dayStart(yesterday).add(const Duration(hours: 23)),
+        sleepEnd: dayStart(today).add(const Duration(hours: 6)),
+        syncedAt: now,
+      ),
+    );
+
+    final context = await CoachContextBuilder(db).build();
+    expect(context, contains('Сон прошлой ночью'));
+    expect(context, contains('7 ч 0 мин'));
+  });
 }

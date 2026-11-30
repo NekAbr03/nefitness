@@ -1,7 +1,7 @@
 name: ne_fitness
 description: "Локальный трекер рекомпозиции тела: КБЖУ, замеры, тренировки и Health Connect без собственного бэкенда."
 publish_to: "none"
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ">=3.10.0 <4.0.0"

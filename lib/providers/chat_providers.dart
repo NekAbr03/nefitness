@@ -178,9 +178,10 @@ class ChatController extends AsyncNotifier<ChatState> {
         throw AiParserException('Добавьте API-ключ в настройках.');
       }
 
-      // Свежие шаги/сон за сегодня перед сборкой контекста.
+      // Свежие шаги/сон за сегодня перед сборкой контекста. Синхронизируем
+      // именно сегодняшний день: выбранный в дневнике день может быть прошлым.
       try {
-        await ref.read(healthSyncProvider.future);
+        await ref.read(healthServiceProvider).syncDay(database, todayKey());
       } catch (_) {
         // Нет Health Connect — контекст соберётся из того, что уже есть.
       }

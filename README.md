@@ -9,7 +9,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)](#требования)
-[![Тесты](https://img.shields.io/badge/тесты-93%20зелёных-brightgreen)](#качество)
+[![Тесты](https://img.shields.io/badge/тесты-94%20зелёных-brightgreen)](#качество)
 [![Behance](https://img.shields.io/badge/Behance-кейс-1769FF?logo=behance&logoColor=white)](https://www.behance.net/gallery/259266469/neFitness-fitnes-i-pitanie-bez-oblaka)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0--or--later-blue)](LICENSE)
 [![Android APK](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml/badge.svg)](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml)
@@ -149,7 +149,7 @@ APK появится в `build/app/outputs/flutter-apk/app-release.apk`. GitHub 
 ## Качество
 
 - `flutter analyze` — чисто.
-- **93 теста** покрывают базу, миграции, статистику сна, парсинг еды, drag-and-drop в дневнике, определение рабочего дня и шифрование бэкапов.
+- **94 теста** покрывают базу, миграции, статистику сна, парсинг еды, drag-and-drop в дневнике, определение рабочего дня и шифрование бэкапов.
 - GitHub Actions собирает release APK на каждый push в `main`.
 
 ## Структура проекта

@@ -27,6 +27,7 @@ class CoachContextBuilder {
     final settings = await _db.settings.getOrCreate();
     final measurement = await _db.measurements.latest();
     final healthDays = await _db.health.recent(limit: 7);
+    final lastSleep = await _db.health.latestWithSleep();
     final totals = await _db.entries.totalsForDay(key);
     final weekTotals = await _db.entries.totalsForRange(shiftDay(key, -6), key);
     final schedule = await _db.schedule.between(
@@ -80,9 +81,29 @@ class CoachContextBuilder {
       buffer.writeln('Тело: замеров пока нет.');
     }
 
-    if (healthDays.isEmpty) {
+    if (healthDays.isEmpty && lastSleep == null) {
       buffer.writeln('Сон: данных Health Connect нет.');
     } else {
+      final night =
+          lastSleep != null &&
+              lastSleep.sleepMinutes != null &&
+              lastSleep.day.compareTo(shiftDay(key, -2)) >= 0
+          ? lastSleep
+          : null;
+      if (night != null) {
+        final bed = night.sleepStart == null
+            ? ''
+            : ', отбой ${_clock(night.sleepStart!)}';
+        final wake = night.sleepEnd == null
+            ? ''
+            : ', подъём ${_clock(night.sleepEnd!)}';
+        buffer.writeln(
+          'Сон прошлой ночью (${night.day}): ${_duration(night.sleepMinutes!)}$bed$wake. '
+          'Это актуальные данные: используй их и не спрашивай, сколько пользователь спал.',
+        );
+      } else {
+        buffer.writeln('Сон прошлой ночью: данных нет.');
+      }
       buffer.writeln('Сон и активность за 7 дней:');
       for (final health in healthDays.take(7)) {
         final sleep = health.sleepMinutes == null
