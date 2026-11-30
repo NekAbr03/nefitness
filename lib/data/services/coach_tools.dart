@@ -90,11 +90,17 @@ const List<Map<String, Object?>> coachToolDefinitions = [
     'type': 'function',
     'function': {
       'name': 'get_shift_schedule',
-      'description': 'График рабочих смен и выходных на ближайшие дни.',
+      'description': 'График рабочих смен и выходных за прошлые и будущие дни.',
       'parameters': {
         'type': 'object',
         'properties': {
           'days': {'type': 'integer', 'minimum': 1, 'maximum': 60},
+          'past_days': {
+            'type': 'integer',
+            'minimum': 0,
+            'maximum': 60,
+            'description': 'Сколько дней назад включить в ответ.',
+          },
         },
       },
     },
@@ -104,13 +110,19 @@ const List<Map<String, Object?>> coachToolDefinitions = [
     'function': {
       'name': 'get_calendar',
       'description':
-          'События Android-календаря на ближайшие дни: время, название, '
-          'место, занятость. Используй, чтобы не ставить тренировку на '
-          'занятое время и учитывать дела пользователя.',
+          'События Android-календаря за прошлые и будущие дни: время, '
+          'название, место, занятость. Используй, чтобы видеть, что было '
+          'и что планируется, и не ставить тренировку на занятое время.',
       'parameters': {
         'type': 'object',
         'properties': {
           'days': {'type': 'integer', 'minimum': 1, 'maximum': 60},
+          'past_days': {
+            'type': 'integer',
+            'minimum': 0,
+            'maximum': 60,
+            'description': 'Сколько дней назад включить в ответ.',
+          },
         },
       },
     },
@@ -360,11 +372,21 @@ class CoachToolbox {
     final programs = await _db.workoutPlans.programNames();
     final override = await _db.workoutPlans.overrideFor(todayKey());
     final note = await _db.workoutPlans.coachNoteFor(todayKey());
+    final sessions = await _db.workouts.recentSessions(limit: 7);
     return {
       'programs': programs,
       'week': [
         for (final day in week)
           {'weekday': day.weekday, 'program': day.programDay},
+      ],
+      'recent_sessions': [
+        for (final session in sessions)
+          {
+            'day': session.day,
+            'program': session.programDay,
+            'finished': session.isFinished,
+            'duration_sec': session.durationSec,
+          },
       ],
       'today_override': override == null
           ? null
@@ -390,8 +412,12 @@ class CoachToolbox {
       };
     }
     final days = _int(args['days'], 14, 1, 60);
+    final past = _int(args['past_days'], 7, 0, 60);
     final today = todayKey();
-    final items = await _db.schedule.between(today, shiftDay(today, days - 1));
+    final items = await _db.schedule.between(
+      shiftDay(today, -past),
+      shiftDay(today, days - 1),
+    );
     return {
       'items': [
         for (final day in items) {'date': day.date, 'type': day.type.code},
@@ -429,8 +455,9 @@ class CoachToolbox {
       };
     }
     final days = _int(args['days'], 7, 1, 60);
+    final past = _int(args['past_days'], 7, 0, 60);
     final today = todayKey();
-    final from = dayStart(today);
+    final from = dayStart(shiftDay(today, -past));
     final to = dayStart(shiftDay(today, days - 1)).add(const Duration(days: 1));
     final events = await _db.calendar.between(from, to);
     return {

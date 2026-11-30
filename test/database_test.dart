@@ -3,6 +3,7 @@ import 'package:ne_fitness/core/day_key.dart';
 import 'package:ne_fitness/data/db/app_database.dart';
 import 'package:ne_fitness/data/db/drink_kinds.dart';
 import 'package:ne_fitness/data/services/backup_service.dart';
+import 'package:ne_fitness/data/services/coach_context.dart';
 import 'package:ne_fitness/data/services/coach_tools.dart';
 import 'package:ne_fitness/data/models/enums.dart';
 import 'package:ne_fitness/data/models/chat_message.dart';
@@ -761,4 +762,45 @@ void main() {
     await db.workouts.setCompleted('2026-11-22', 1, completed: false);
     expect(await db.workouts.sessionForDay('2026-11-22', 1), isNull);
   });
+
+  test(
+    'контекст тренера видит прошлое питание, календарь и тренировки',
+    () async {
+      final today = todayKey();
+      final yesterday = shiftDay(today, -1);
+      final settings = await db.settings.getOrCreate();
+      await db.settings.save(settings.copyWith(calendarEnabled: true));
+      await db.entries.insert(
+        FoodEntry.create(
+          consumedAt: dayStart(yesterday).add(const Duration(hours: 13)),
+          mealType: MealType.lunch,
+          name: 'Тестовый обед',
+          grams: 250,
+          facts: const NutritionFacts(
+            kcal: 500,
+            proteinG: 30,
+            fatG: 15,
+            carbsG: 50,
+          ),
+        ),
+      );
+      await db.calendar.replaceAll([
+        CalendarEvent(
+          eventId: 'past-shift',
+          calendarId: '1',
+          title: 'Смена',
+          startAt: dayStart(yesterday),
+          endAt: dayStart(yesterday).add(const Duration(days: 1)),
+          allDay: true,
+          syncedAt: DateTime.now(),
+        ),
+      ], syncedAt: DateTime.now());
+
+      final context = await CoachContextBuilder(db).build();
+      expect(context, contains('Питание за предыдущие 6 дней'));
+      expect(context, contains('$yesterday: 500 ккал'));
+      expect(context, contains('Шаблон недели'));
+      expect(context, contains('Смена'));
+    },
+  );
 }

@@ -8,6 +8,7 @@ import '../models/enums.dart';
 import '../models/calendar_event.dart';
 import '../models/measurement.dart';
 import '../models/user_profile.dart';
+import '../models/workout_week_day.dart';
 
 /// Собирает компактную сводку из локальной базы для системного промпта тренера.
 ///
@@ -25,16 +26,23 @@ class CoachContextBuilder {
     final profile = await _db.profile.get();
     final settings = await _db.settings.getOrCreate();
     final measurement = await _db.measurements.latest();
-    final healthDays = await _db.health.recent(limit: 4);
+    final healthDays = await _db.health.recent(limit: 7);
     final totals = await _db.entries.totalsForDay(key);
     final weekTotals = await _db.entries.totalsForRange(shiftDay(key, -6), key);
-    final schedule = await _db.schedule.between(key, shiftDay(key, 7));
-    final sessions = await _db.workouts.recentSessions(limit: 3);
+    final schedule = await _db.schedule.between(
+      shiftDay(key, -7),
+      shiftDay(key, 7),
+    );
+    final sessions = await _db.workouts.recentSessions(limit: 7);
     final memory = await _db.memories.digest();
+    final catalog = await _db.workoutPlans.catalog();
+    final exerciseNames = {
+      for (final exercise in catalog) exercise.key: exercise.name,
+    };
     final calendarEvents = settings.calendarEnabled
         ? await _db.calendar.between(
-            DateTime.now(),
-            DateTime.now().add(const Duration(days: 7)),
+            dayStart(key).subtract(const Duration(days: 7)),
+            dayStart(key).add(const Duration(days: 8)),
           )
         : const <CalendarEvent>[];
 
@@ -75,8 +83,8 @@ class CoachContextBuilder {
     if (healthDays.isEmpty) {
       buffer.writeln('Сон: данных Health Connect нет.');
     } else {
-      buffer.writeln('Сон за последние дни:');
-      for (final health in healthDays.take(3)) {
+      buffer.writeln('Сон и активность за 7 дней:');
+      for (final health in healthDays.take(7)) {
         final sleep = health.sleepMinutes == null
             ? 'нет данных'
             : _duration(health.sleepMinutes!);
@@ -95,41 +103,46 @@ class CoachContextBuilder {
 
     final programs = await _db.workoutPlans.programNames();
     final workoutWeek = await _db.workoutPlans.week();
-    final weekday = DateTime.now().weekday;
-    final todayProgram = workoutWeek
-        .where((value) => value.weekday == weekday)
-        .map((value) => value.programDay)
-        .firstOrNull;
+    final weekday = dayStart(key).weekday;
+    final programByWeekday = {
+      for (final value in workoutWeek) value.weekday: value.programDay,
+    };
+    final todayProgram = programByWeekday[weekday];
     buffer.writeln(
-      'Программы: ${programs.entries.map((entry) => '${entry.key} — ${entry.value}').join(', ')}. '
-      'Сегодня: ${todayProgram == null ? 'отдых' : programs[todayProgram] ?? 'программа $todayProgram'}.',
+      'Программы: ${programs.entries.map((entry) => '${entry.key} — ${entry.value}').join(', ')}.',
+    );
+    buffer.writeln(
+      'Шаблон недели: ${[for (var wd = 1; wd <= 7; wd++) '${WorkoutWeekDay.shortLabels[wd - 1]} — '
+            '${programByWeekday[wd] == null ? 'отдых' : programs[programByWeekday[wd]] ?? 'программа ${programByWeekday[wd]}'}'].join('; ')}.',
+    );
+    buffer.writeln(
+      'Сегодня (${WorkoutWeekDay.shortLabels[weekday - 1]}): '
+      '${todayProgram == null ? 'отдых' : programs[todayProgram] ?? 'программа $todayProgram'}.',
     );
 
     if (settings.calendarEnabled && settings.useCalendarShifts) {
-      buffer.writeln(
-        'График смен: берётся из календаря, ручной импорт отключён.',
-      );
+      buffer.writeln('График смен: из календаря (см. календарь ниже).');
     } else if (schedule.isEmpty) {
       buffer.writeln('График смен: не загружен.');
     } else {
       final today = schedule.where((value) => value.date == key).firstOrNull;
       buffer.writeln(
-        'График: ${today == null ? 'сегодня нет отметки' : 'сегодня ${today.type.label.toLowerCase()}'}. '
-        'Ближайшие дни: '
+        'График смен: ${today == null ? 'сегодня без отметки' : 'сегодня ${today.type.label.toLowerCase()}'}. '
+        'Диапазон −7…+7: '
         '${schedule.map((value) => '${value.date} ${value.type.label.toLowerCase()}').join('; ')}.',
       );
     }
 
     if (settings.calendarEnabled) {
       if (calendarEvents.isEmpty) {
-        buffer.writeln('Календарь: на ближайшие 7 дней событий нет.');
+        buffer.writeln('Календарь: за 7 дней назад и вперёд событий нет.');
       } else {
-        buffer.writeln('Календарь (ближайшие 7 дней):');
-        for (var offset = 0; offset < 7; offset++) {
+        buffer.writeln('Календарь (7 дней назад — 7 вперёд):');
+        for (var offset = -7; offset <= 7; offset++) {
           final day = shiftDay(key, offset);
           final events = calendarEvents
               .where((event) => dayKey(event.startAt) == day)
-              .take(6)
+              .take(5)
               .map((event) => '${_eventTime(event)} ${event.title}')
               .toList(growable: false);
           if (events.isNotEmpty) {
@@ -154,6 +167,19 @@ class CoachContextBuilder {
           '(среднее потребление ${averageIntake.round()} ккал).',
         );
       }
+    }
+
+    buffer.writeln('Питание за предыдущие 6 дней:');
+    for (final day in weekTotals) {
+      if (day.day == key) continue;
+      final t = day.totals;
+      buffer.writeln(
+        '  ${day.day}: ${t.kcal.round()} ккал, '
+        'Б ${t.proteinG.toStringAsFixed(0)} г, '
+        'Ж ${t.fatG.toStringAsFixed(0)} г, '
+        'У ${t.carbsG.toStringAsFixed(0)} г, '
+        '${day.entryCount} записей.',
+      );
     }
 
     buffer.writeln(
@@ -205,31 +231,27 @@ class CoachContextBuilder {
     if (sessions.isEmpty) {
       buffer.writeln('Тренировки: завершённых сессий пока нет.');
     } else {
-      buffer.writeln('Последние тренировки:');
+      buffer.writeln('Тренировки за последние 7 дней:');
       for (final session in sessions) {
         final logs = await _db.workouts.logsForSession(session.id!);
         final parts = <String>[];
-        for (final log in logs.where((value) => value.completed)) {
+        for (final log in logs.where((value) => value.completed).take(8)) {
+          final name = exerciseNames[log.exerciseKey] ?? log.exerciseKey;
           final amount = log.holdSeconds != null
               ? '${log.holdSeconds} с'
               : '${log.reps ?? log.targetReps ?? 0} повт.';
-          parts.add('${log.exerciseKey} ($amount)');
+          parts.add('$name ($amount)');
         }
         final duration = session.durationSec == null
             ? 'без времени'
             : '${session.durationSec! ~/ 60} мин';
         buffer.writeln(
-          '  ${session.day}, программа ${session.programDay}/2, $duration'
+          '  ${session.day}: ${programs[session.programDay] ?? 'программа ${session.programDay}'}, '
+          '${session.isFinished ? 'выполнена' : 'не завершена'}, $duration'
           '${parts.isEmpty ? '' : ': ${parts.join(', ')}'}.',
         );
       }
     }
-
-    buffer.writeln(
-      'Программа: стойка на руках у стены, подтягивания, отжимания, '
-      'ягодичный мостик, планка. Колено бережём: без прыжков и глубоких '
-      'приседаний.',
-    );
 
     return buffer.toString();
   }
