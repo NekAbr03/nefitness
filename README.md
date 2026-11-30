@@ -10,7 +10,7 @@
 [![Dart](https://img.shields.io/badge/Dart-3.10-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)](#требования)
 [![Тесты](https://img.shields.io/badge/тесты-94%20зелёных-brightgreen)](#качество)
-[![Behance](https://img.shields.io/badge/Behance-кейс-1769FF?logo=behance&logoColor=white)](https://www.behance.net/gallery/259266469/neFitness-fitnes-i-pitanie-bez-oblaka)
+[![Behance](https://img.shields.io/badge/Behance-AI--тренер-1769FF?logo=behance&logoColor=white)](https://www.behance.net/gallery/259266469/neFitness-fitnes-i-pitanie-bez-oblaka)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0--or--later-blue)](LICENSE)
 [![Android APK](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml/badge.svg)](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml)
 
