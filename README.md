@@ -1,284 +1,184 @@
-# neFitness — трекер рекомпозиции тела
+<div align="center">
 
-Local-First Android-приложение: КБЖУ, замеры тела, домашние тренировки и данные
-Health Connect. Собственного бэкенда нет: SQLite на устройстве, запросы к AI —
-напрямую с телефона по ключу пользователя (BYOK).
+# neFitness
 
-## Стек
+**A local-first fitness and nutrition companion for Android.**
 
-| Задача | Пакет | Версия |
-|---|---|---|
-| Состояние | `flutter_riverpod` | 3.3.2 |
-| SQLite без кодогенерации | `sqflite` | 2.4.2+1 |
-| Секреты (API-ключ) | `flutter_secure_storage` | 11.2.0 |
-| HTTP | `http` | 1.6.0 |
-| Health Connect | `health` | 13.3.2 |
-| Разрешения | `permission_handler` | 12.0.3 |
-| Штрихкоды | `flutter_zxing` | 2.2.1 |
-| Фото | `image_picker` + `flutter_image_compress` | 1.2.3 / 2.5.1 |
-| Графики | `fl_chart` | 1.3.1 |
-| Виджет | `home_widget` | 0.10.0 |
-| Бэкап | `file_picker` + `share_plus` + SAF | 13.4.0 / 13.3.1 |
+Track food and drinks, plan workouts around real shifts, read sleep and activity from Health Connect, and ask an AI coach that already knows your day — without an account, a backend, or telemetry.
 
-Версии подобраны под установленный Flutter 3.38.7 / Dart 3.10.7: более свежие
-релизы части пакетов требуют Dart 3.12 и Flutter 3.41+ (`permission_handler 13`
-дополнительно требует AGP 9 / Kotlin 2.3).
+[![Flutter](https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.10-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)](#requirements)
+[![Tests](https://img.shields.io/badge/tests-92%20passing-brightgreen)](#quality)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Android APK](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml/badge.svg)](https://github.com/NekAbr03/nefitness/actions/workflows/android-apk.yml)
 
-## Требования к устройству
+<img src="docs/screenshots/workouts.png" width="300" alt="Workouts screen with week picker and calendar shift badge" />
 
-- Android 8.0 (API 26) и выше — нижняя граница Health Connect.
-- На Android 13 и ниже отдельно установлен Health Connect из Play Store.
-- Камера нужна для фото блюда и сканера штрихкодов; разрешение спрашивается
-  в рантайме.
+</div>
 
-## Запуск
+## Why neFitness?
+
+Most fitness apps want an account, a cloud and a subscription. neFitness is built the other way around:
+
+- **On-device first** — SQLite is the source of truth. There is no backend to sign into.
+- **Built around a real schedule** — shifts, rest days and training days are first-class, not an idealized Mon–Sun week.
+- **Bring your own AI** — the coach works with any OpenAI-compatible provider; the key lives in Android Keystore.
+- **Material You where it matters** — the home widget is a native Jetpack Glance widget with dynamic system colors.
+
+The app is a personal project and a playground for privacy-first, AI-assisted Android development.
+
+## Features
+
+### Nutrition and drinks
+
+- Calorie ring, target and deficit corridor, BMR + Health Connect activity, macros.
+- Meals: breakfast, lunch, dinner, snack — plus a first-class **Drinks** category.
+- Add food by text, photo or barcode (OpenFoodFacts). The AI parser returns strict JSON, shows a preview and lets you edit grams before saving.
+- Drag entries between meals; drinks stay inside Drinks.
+- Water and drinks are counted separately; a product library and quick-add keep repeat logging fast.
+
+### Workouts
+
+- Two editable programs, a weekly schedule, notes and coach overrides.
+- A month week picker with the current week pinned, per-day completion checks and a weekly “done X of Y” summary.
+- Session mode with sets, rest timers, hold timers and logs.
+- AI-generated plans and weekly splits.
+- Work-day badges come from the Android calendar: shift, day off, or nothing if no event matches.
+
+### Health Connect and recovery
+
+- Steps, active calories, sleep phases (deep / light / REM / awake) and workouts.
+- A permission re-request flow, including a force re-ask when Android has silently dropped access.
+- Sleep duration is calculated from phases first, then session fallbacks — not just time in bed.
+- Weight, body fat, muscle, BMR and progress charts.
+
+### AI coach
+
+- Streaming answers over SSE, photo messages, tool calling and a persistent coach memory.
+- Context from nutrition, workouts, shifts and sleep.
+- OpenAI-compatible providers (Gemini, OpenAI, local gateways, etc.); bring your own key.
+- The key is stored in Android Keystore via `flutter_secure_storage` and never leaves the phone except in requests to the chosen provider.
+
+### Material You home widget
+
+- Native **Jetpack Glance** widget — no Flutter engine in the launcher.
+- Dynamic Material You colors: change the wallpaper and the widget palette follows.
+- Adaptive layouts for 4×2, 4×3 and taller sizes; calories, steps, water and a workout line when there is room.
+- Quick actions for food, workout and coach advice; data is pushed through `home_widget`.
+
+### Privacy and backups
+
+- Local SQLite; no account, no analytics, no backend.
+- Optional encrypted backups (AES-256-GCM + PBKDF2) to a file or WebDAV.
+- Health Connect data stays on the device.
+- Not a medical device and not medical advice.
+
+## Screenshots
+
+| AI coach | Material You widget |
+|:--:|:--:|
+| <img src="docs/screenshots/coach.png" width="260" alt="AI coach chat" /> | <img src="docs/screenshots/widget.png" width="420" alt="Material You home widget" /> |
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| UI | Flutter 3.38, Material 3, Riverpod 3 |
+| Storage | SQLite via `sqflite`, schema v16 with migrations |
+| Health | `health` 13.3.2 — Health Connect steps, calories, sleep, workouts |
+| AI | OpenAI-compatible HTTP APIs, SSE streaming, BYOK, Android Keystore |
+| Widget | Jetpack Glance 1.2, `home_widget` 0.10, Material You dynamic colors |
+| Charts | `fl_chart` |
+| Vision | `image_picker`, `flutter_image_compress`, `flutter_zxing` |
+| CI | GitHub Actions: analyze, tests, release APK artifact |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone
+    UI[Flutter UI<br/>Material 3] --> State[Riverpod]
+    State --> DB[(SQLite)]
+    State --> HC[Health Connect]
+    State --> Key[Android Keystore]
+    State --> Prefs[HomeWidget prefs]
+    Prefs --> Widget[Glance widget<br/>Material You]
+    DB --> Widget
+    Calendar[Android Calendar] --> State
+  end
+  State --> AI[OpenAI-compatible API<br/>user's key]
+```
+
+The UI never talks to a server of ours. The only network calls are the AI provider you configure, optional calendar sync through Android APIs, optional OpenFoodFacts lookups and optional backups.
+
+## Getting started
+
+### Requirements
+
+- Flutter 3.38.7 / Dart 3.10.7
+- Android 8.0 (API 26) or newer
+- Health Connect app on Android 14+ (optional, for health data)
 
 ```bash
+git clone https://github.com/NekAbr03/nefitness.git
+cd nefitness
 flutter pub get
-flutter test
 flutter run
 ```
 
-`flutter build apk --release` подписывает сборку ключом из `android/key.properties`
-(если файла нет — debug-ключом).
-
-## Что уже работает
-
-**Дизайн** — Material 3 Expressive: `useMaterial3`, крупные радиусы, тональные
-контейнеры, плавающая «таблетка» навигации снизу (без drawer), FAB над ней.
-
-### «Сегодня»
-
-- Кольцо калорий: съедено / цель, остаток до цели.
-- Расход = BMR + активные калории Health Connect. Если Health Connect пуст —
-  оценка BMR × коэффициент активности; источник подписан под цифрой.
-- Чип дефицита с подсветкой коридора (цель ±150 ккал), профицит — красный.
-- Белки / жиры / углеводы прогресс-барами; цель белка — вес × г/кг.
-- Карточка Health Connect: шаги, активные ккал, сон; статус синхронизации и
-  кнопка выдачи разрешений. Если Health Connect не установлен — ссылка в Play.
-- Дневник по приёмам пищи: суммы, свайп для удаления, меню «изменить/удалить»,
-  добавление в конкретный приём. Еду можно перетащить в другой приём, взяв за
-  три точки.
-- Домашний виджет: калории/цель, шаги, вода, тренировка; кнопки «Еда»,
-  «Тренировка», «Совет». Добавляется из Настроек и обновляется при старте,
-  после еды и напитков.
-- Ярлыки приложения по долгому нажатию: «Добавить еду», «Тренировка», «Совет».
-- «Быстрое добавление»: избранное и недавние продукты; звезда в шите порции
-  добавляет продукт в избранное.
-
-### Умный ввод еды
-
-- Bottom sheet: текст свободной формы, фото (камера/галерея со сжатием до
-  1280 px, JPEG 70), сканер штрихкода.
-- Штрихкод → OpenFoodFacts напрямую, без траты токенов.
-- Текст/фото → OpenAI-совместимый `/chat/completions`, строгий JSON
-  (`items[]` + `advice`), tolerant-парсинг (markdown-обёртки, числа с запятой).
-- Предпросмотр: правка граммовки пересчитывает КБЖУ, показывается итог и совет.
-- Сохранение одной транзакцией по позициям + автодобавление в библиотеку
-  продуктов (per-100 г, счётчик использования).
-
-### Напитки
-
-- «Напитки» — такая же категория дневника, как завтрак, обед, ужин и перекус.
-  Туда добавляются только напитки.
-- Старые записи (капучино, кола, энергетик) миграция переносит в «Напитки».
-- Колу, сок и другие напитки можно распознать как еду: текстом, фото или
-  штрихкодом. Для них `grams` — объём в мл, а `drink_kind` определяется
-  AI-парсером или по категориям OpenFoodFacts.
-- Объём в мл, калории (вода и чай без сахара — 0), название.
-- Вода суммируется для виджета; калории входят в общий дневной итог.
-- Напитки перетаскиваются только внутри «Напитков»; еда — между остальными
-  приёмами.
-
-### Тренировки
-
-- **Недельное расписание**: у пользователя две именованные программы
-  («Верх и кор», «Тяга и низ» — названия редактируются). Каждый день недели
-  ссылается на одну из них или помечен как отдых; экран открывается на
-  сегодняшнем дне, дни переключаются полосой Пн–Вс.
-- Программы редактируются: упражнения, подходы, повторы/секунды, отдых, заметки;
-  библиотека упражнений с инструкциями и созданием своих.
-- **План с тренером**: ИИ собирает 4–6 упражнений под ограничения (колено,
-  оборудование) или распределяет две программы по дням недели с учётом
-  восстановления.
-- **Сессия**: прогресс, подходы, секундомер удержаний, таймер отдыха;
-  результаты сразу пишутся в SQLite.
-- В списке программы есть компактная строка разминки и маркеры «перерыв N с»
-  между упражнениями; ИИ-план теперь всегда начинается с разминки.
-- **Заметка тренера к тренировке**: действие `set_workout_note` показывает
-  рекомендацию на экране тренировок (можно убрать).
-- **Вес всегда доступен**: чип «Вес … · изменить» в карточке калорий открывает
-  замер в любой момент, а не только при первом запуске.
-- **Тренер умеет действовать**: JSON-действия — записать вес, обновить неделю,
-  заменить программу, скорректировать только сегодняшнюю тренировку
-  (per-date override), оставить заметку и изменить цели/рабочее окно
-  (`update_profile`). Перед применением — карточка с кнопкой.
-- **Tool calling**: тренер сам запрашивает данные инструментами — замеры,
-  КБЖУ по дням, сон/шаги/активность, тренировки с подходами, недельный план,
-  график смен, поиск продуктов. Если провайдер не поддерживает tools,
-  автоматический откат на расширенный контекст.
-- **Рабочее окно** (по умолчанию 10:00–22:00) и формат «Смены / 5/2 /
-  Свободный» в настройках: тренер ставит тренировки вне него и сам выбирает дни.
-- **Отметка выполнения** для сегодняшнего дня: свитч «выполнено/не выполнено»
-  (сессия закрывается или переоткрывается без потери логов).
-- **Тренировки из Health Connect**: GadgetBridge пишет их как exercise sessions;
-  приложение читает `WORKOUT` (разрешение `READ_EXERCISE`), хранит число и минуты
-  за день и предлагает засчитать тренировку, но не отмечает автоматически.
-- Базовые упражнения и расписание засеваются при первом запуске и
-  самовосстанавливаются, если миграция не досидила (`execSQL` на Android
-  выполняет только один statement за вызов — сид разбит на отдельные).
-
-### График смен
-
-- Импорт скриншота расписания: vision-модель возвращает `shifts` / `days_off`
-  в ISO-датах, пользователь правит типы дней в один тап и сохраняет.
-- Ручное добавление дня и очистка графика.
-- Статус дня («Смена» / «Выходной») виден в шапке дашборда и уходит в контекст
-  тренера.
-
-### Тренер (чат)
-
-- Отдельная вкладка «Тренер»: история диалога в SQLite, быстрые промпты,
-  очистка контекста, **прикрепление фото** (камера/галерея со сжатием);
-  для изображений используется vision-модель.
-- Ответ приходит потоком (SSE) и появляется в чате по мере генерации;
-  если провайдер не поддерживает stream — обычный ответ.
-- Фото сохраняется в `chat_images`, видно в пузыре сообщения и переживает
-  перезапуск; входит в JSON-бэкап.
-- Перед каждым запросом приложение собирает сводку из локальной базы: тело и
-  BMR, сон за 3 дня, график смен, дневник еды и напитков за сегодня, воду,
-  КБЖУ и средний дефицит за неделю, последние тренировки, календарь и память.
-- Контекст подкладывается в `system`-промпт, в сеть уходят только сообщения
-  диалога.
-
-### Прогресс
-
-- Вкладка «Прогресс»: график веса за последние замеры, дельта к прошлому,
-  % жира/мышцы/BMR и история замеров с удалением.
-
-### Данные
-
-- Экспорт всей SQLite в JSON через share-лист, импорт через file picker.
-  API-ключ в бэкап не попадает; импорт заменяет данные и обновляет экраны.
-
-### Настройки (BYOK)
-
-- Пресеты OpenRouter / Groq / Custom, редактируемые Base URL, Model ID (текст и
-  фото), API Key.
-- Ключ — только в Android Keystore (`flutter_secure_storage`), не в SQLite,
-  не в бэкапе, не в логах.
-- «Проверить связь» — реальный запрос к модели с человекочитаемой ошибкой.
-- Цели: дефицит, белок на кг, коэффициент активности, рост, год рождения.
-- Тема: системная / светлая / тёмная.
-
-Дефолтные бесплатные модели (проверено 19.11.2026): OpenRouter —
-`google/gemma-4-31b-it:free` (фото) и `google/gemma-4-26b-a4b-it:free`
-(текст, тоже мультимодальная); Groq — `qwen/qwen3.8-27b` (фото) и
-`openai/gpt-oss-20b` (текст).
-
-**Vision-защита:** не все модели принимают изображения. В настройках есть чипы
-с мультимодальными моделями и кнопка «Проверить модель для фото» (отправляет
-крошечный PNG). Если провайдер отверг картинку, ошибка помечается флагом
-`visionLikelyUnsupported`, а в шите распознавания появляется кнопка
-«Подставить vision-модель и повторить» — без похода в настройки.
-
-## Структура `lib/`
-
-```text
-lib/
-├── main.dart                  # открытие БД, ru-локаль, ProviderScope
-├── app.dart                   # MaterialApp, тема, экран ошибки старта
-├── core/
-│   ├── day_key.dart           # ключ дня yyyy-MM-dd, сдвиги, разница суток
-│   ├── energy.dart            # BMR (Миффлин / Katch-McArdle), TDEE, коридор
-│   └── ai_presets.dart        # Base URL, модели и ссылки на ключи
-├── data/
-│   ├── models/                # неизменяемые модели + маппинг в SQLite
-│   │   ├── parsed_meal.dart   # позиция/результат распознавания
-│   │   ├── dashboard_data.dart# агрегат экрана «Сегодня»
-│   │   └── ...                # профиль, замеры, продукты, дневник, сон,
-│   │                          # тренировки, настройки
-│   ├── services/
-│   │   ├── health_service.dart        # чтение Health Connect + синк в SQLite
-│   │   ├── ai_food_parser.dart        # OpenAI-совместимый клиент, JSON-схема
-│   │   ├── open_food_facts_service.dart
-│   │   └── api_key_store.dart         # secure storage
-│   └── db/                    # AppDatabase, DDL, DAOs
-├── providers/                 # app, settings, dashboard, food
-└── ui/
-    ├── shell/home_shell.dart  # плавающая навигация-таблетка
-    ├── dashboard/             # экран «Сегодня» + виджеты
-    ├── food/                  # capture sheet, edit/quick-add, сканер
-    ├── settings/settings_screen.dart
-    ├── common/format.dart
-    └── theme/app_theme.dart
-```
-
-## Схема базы (v16)
-
-| Таблица | Назначение |
-|---|---|
-| `user_profile` | одна строка: пол, год рождения, рост, коэффициент активности, цель дефицита, норма белка, BMR с весов |
-| `measurements` | замеры: вес, % жира, мышечная масса, BMR, источник, заметка |
-| `food_products` | библиотека «на 100 г», избранное, счётчик использования, штрихкод (уникальный) |
-| `food_entries` | дневник: снимок КБЖУ порции, приём пищи, ссылка на продукт, фото, `drink_kind` для напитков |
-| `health_days` | агрегат Health Connect за сутки: шаги, активные ккал, сон |
-| `workout_sessions` | тренировка на пару (день, программа 1/2) |
-| `exercise_logs` | подходы: повторы или удержание в секундах |
-| `app_settings` | провайдер AI, Base URL, модели, тема (ключ — в secure storage) |
-| `work_schedule` | `date` PK, `day_type` (`shift` / `day_off`) — график смен |
-| `chat_messages` | история чата с тренером: роль, текст, время |
-| `exercise_catalog` | библиотека упражнений: инструкция, тип, нормативы |
-| `workout_plan_items` | программа дня: упражнение, подходы, отдых, порядок |
-| `workout_calendar` | день недели → программа или отдых |
-| `workout_programs` | названия программ (редактируются) |
-
-Все даты — `INTEGER` (millisecondsSinceEpoch), bool — `INTEGER 0/1`, группировка
-по локальному ключу дня `yyyy-MM-dd`. Схема сейчас **v16**: v2 — график смен и чат,
-v3 — упражнения и программа, v4 — недельное расписание, v5 — названия
-программ, v6 — тренировки из Health Connect, v7–v10 — корректировки, заметки,
-память тренера и календарь, v11–v12 — бэкапы и источник смен, v13 — напитки,
-v14 — фото в чате, v15 — вид напитка в библиотеке, v16 — перенос старых
-напитков в категорию «Напитки». Миграции применяются пошагово из
-`AppDatabase._migrations`.
-
-## Entire
-
-В репозитории включён трекинг сессий Entire (`entire enable --agent opencode`):
-`.entire/settings.json`, `.entire/.gitignore`, `.opencode/plugins/entire.ts`.
-Чекпоинты хранятся в git-refs и уходят при push, когда появится remote.
-
-## Тесты
+### Build and test
 
 ```bash
+flutter analyze
 flutter test
+flutter build apk --release
 ```
 
-85 тестов: арифметика КБЖУ, формулы BMR, ключи дней, CRUD и агрегаты всех DAO
-на in-memory SQLite (`sqflite_common_ffi`), разбор ответов AI-провайдера на
-`MockClient`, fallback без `response_format`, парсинг графика смен, чат с
-контекстом, OpenFoodFacts (кДж → ккал, бренды), агрегация сна по фазам
-Health Connect и напитки.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The GitHub Actions workflow runs the same checks and uploads an APK artifact.
 
-## Этапы
+### AI setup
 
-1. Каркас: пакеты, Android/Health Connect, база и модели. ✅
-2. Дашборд «Сегодня», Health Connect, AI-парсер еды, сканер, избранное. ✅
-3. График смен со скриншота, чат-тренер с контекстом, дни вперёд/назад,
-   импорт веса со скриншота весов. ✅
-4. Прогресс и замеры, тренировки с таймерами, экспорт/импорт JSON.
+Open **Settings → AI provider**, choose an OpenAI-compatible preset (or a custom base URL), enter the model and API key, and save. The key is kept in Android Keystore; requests go directly from the phone to the provider.
 
-## Лицензия
+### Health Connect
 
-neFitness — свободное ПО: GNU General Public License v3.0 или более поздняя
-версия (**GPL-3.0-or-later**). Полный текст — в файле [`LICENSE`](LICENSE).
+Install Health Connect, open the health card and grant read access. If Android drops the permission, use **Re-request** on the card.
 
-Copyright (C) 2026 nekabr.
+## Quality
 
-Вы можете запускать, изучать, изменять и распространять приложение на условиях
-GPL. Производные программы должны распространяться под той же лицензией и с
-доступным исходным кодом. Гарантий нет.
+- `flutter analyze` — clean.
+- **92 tests** covering the database, migrations, sleep stats, food parsing, widget drag-and-drop, work-day detection and backup encryption.
+- GitHub Actions builds a release APK on every push to `main`.
 
-Сторонние пакеты Flutter/Dart и нативные библиотеки распространяются под
-собственными свободными лицензиями (MIT, Apache-2.0, BSD и др.); их тексты
-доступны в приложении: **Настройки → Лицензии**.
+## Project structure
+
+```
+lib/
+  core/        day keys, sleep stats, work-day detection
+  data/        SQLite schema and DAOs, models, services (AI, health, calendar, backup)
+  providers/   Riverpod state
+  ui/          dashboard, food, workouts, coach, progress, settings
+android/       Kotlin bridges and the Jetpack Glance home widget
+test/          unit and widget tests
+docs/          screenshots and delivery notes
+```
+
+## Roadmap
+
+- F-Droid release.
+- Cooking screen: recipes from what is in the pantry and the remaining macros, aware of shift days.
+- Widget previews and more size presets.
+- More sleep and recovery insights.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+---
+
+## По-русски
+
+**neFitness** — локальное Android-приложение для питания, тренировок и восстановления. Дневник еды и напитков, КБЖУ, тренировки по неделям с учётом смен, сон и активность из Health Connect, AI-тренер со стримингом и фото, и домашний виджет на Jetpack Glance с динамическими цветами Material You.
+
+Данные лежат в SQLite на телефоне, аккаунта и бэкенда нет. AI-ключ хранится в Android Keystore; запросы идут напрямую к выбранному провайдеру. Есть шифрованные бэкапы. Это личный проект, не медицинское приложение.

@@ -39,6 +39,18 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
+# Local-only development notes and agent tooling
+HANDOFF.md
+ROADMAP.md
+AGENTS.md
+CLAUDE.md
+.claude/
+.entire/
+.opencode/
+docs/FDROID.md
+docs/APK_DELIVERY.md
+scripts/serve-apk.ps1
+
 # Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
