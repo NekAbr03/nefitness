@@ -134,6 +134,65 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  void _insertEmoji(String emoji) {
+    final value = _input.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final text = value.text.replaceRange(start, end, emoji);
+    _input.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+  }
+
+  Future<void> _showEmojiSheet() async {
+    const emojis = [
+      '💪',
+      '🔥',
+      '😅',
+      '👍',
+      '🙌',
+      '😴',
+      '🥗',
+      '🍗',
+      '🏋️',
+      '🧘',
+      '❤️',
+      '😊',
+      '😄',
+      '🤔',
+      '👌',
+      '🙏',
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: GridView.count(
+            crossAxisCount: 8,
+            shrinkWrap: true,
+            children: [
+              for (final emoji in emojis)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    _insertEmoji(emoji);
+                    Navigator.of(context).pop();
+                  },
+                  child: Center(
+                    child: Text(emoji, style: const TextStyle(fontSize: 26)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _retry() async {
     await ref.read(chatControllerProvider.notifier).retry();
     _scrollToBottom();
@@ -325,52 +384,118 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      IconButton(
-                        tooltip: 'Прикрепить фото',
-                        onPressed: sending ? null : _showAttachSheet,
-                        icon: const Icon(Icons.attach_file),
-                      ),
                       Expanded(
-                        child: TextField(
-                          controller: _input,
-                          minLines: 1,
-                          maxLines: 4,
-                          textCapitalization: TextCapitalization.sentences,
-                          onSubmitted: (_) => _send(),
-                          decoration: InputDecoration(
-                            hintText:
-                                'Спросите про тренировку, сон или питание',
-                            filled: true,
-                            fillColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide.none,
-                            ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(32),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              IconButton(
+                                tooltip: 'Прикрепить',
+                                onPressed: sending ? null : _showAttachSheet,
+                                icon: const Icon(Icons.add_circle_outline),
+                                color: theme.colorScheme.onSurfaceVariant,
+                                iconSize: 22,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              Expanded(
+                                child: TextField(
+                                  controller: _input,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  onSubmitted: (_) => _send(),
+                                  decoration: InputDecoration(
+                                    hintText: 'Спросите тренера',
+                                    hintStyle: theme.textTheme.bodyMedium
+                                        ?.copyWith(
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                    isDense: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Эмодзи',
+                                onPressed: sending ? null : _showEmojiSheet,
+                                icon: const Icon(Icons.emoji_emotions_outlined),
+                                color: theme.colorScheme.onSurfaceVariant,
+                                iconSize: 22,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              IconButton(
+                                tooltip: 'Фото из галереи',
+                                onPressed: sending
+                                    ? null
+                                    : () => _pickImage(ImageSource.gallery),
+                                icon: const Icon(Icons.image_outlined),
+                                color: theme.colorScheme.onSurfaceVariant,
+                                iconSize: 22,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        tooltip: 'Отправить',
-                        onPressed: sending ? null : _send,
-                        icon: sending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.arrow_upward),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: IconButton.filled(
+                          tooltip: 'Отправить',
+                          style: IconButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primary,
+                            foregroundColor: theme.colorScheme.onPrimary,
+                          ),
+                          onPressed: sending ? null : _send,
+                          icon: sending
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: theme.colorScheme.onPrimary,
+                                  ),
+                                )
+                              : const Icon(Icons.arrow_upward),
+                        ),
                       ),
                     ],
                   ),
